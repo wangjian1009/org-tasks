@@ -412,10 +412,12 @@ pub(crate) async fn get_remote(
     if response.status() != StatusCode::OK {
         return Err(status_error(response.status()));
     }
-    let actual_etag = response.headers().get("ETag")
-        .and_then(|v| v.to_str().ok()).map(str::to_owned);
+    let etag_header = response.headers().get("ETag");
+    let actual_etag = etag_header.and_then(|value| value.to_str().ok()).and_then(normalize_etag);
     let conditional_etag = expected_etag.filter(|v| !v.starts_with("W/"));
-    if conditional_etag.is_some_and(|expected| actual_etag.as_deref().is_some_and(|actual| actual != expected)) {
+    if conditional_etag.is_some_and(|expected| {
+        etag_header.is_some() && actual_etag.as_deref() != Some(expected)
+    }) {
         return Err(WebDavError::Conflict("远端已改变，请重新同步".into()));
     }
     let bytes = response.bytes().await
@@ -535,7 +537,7 @@ pub(crate) async fn put_remote(
         .headers()
         .get("etag")
         .and_then(|value| value.to_str().ok())
-        .map(str::to_owned);
+        .and_then(normalize_etag);
     RemoteFileVersion::new(etag, None, Some(source_bytes.len() as i64))
         .map_err(|_| WebDavError::Protocol("远端版本信息无效".into()))
 }
@@ -552,14 +554,14 @@ fn request(
         .basic_auth(username, Some(password))
 }
 
-fn listing_etag(value: String) -> Option<String> {
-    let (prefix, tag) = value.strip_prefix("W/").map_or(("", value.as_str()), |tag| ("W/", tag));
+fn normalize_etag(value: &str) -> Option<String> {
+    let (prefix, tag) = value.strip_prefix("W/").map_or(("", value), |tag| ("W/", tag));
     if let Some(quoted) = tag.strip_prefix('"').and_then(|tag| tag.strip_suffix('"')) {
         return quoted.bytes().all(|byte| byte == b'!' || (b'#'..=b'~').contains(&byte) || byte >= 0x80)
-            .then_some(value);
+            .then(|| value.to_owned());
     }
 
-    // WsgiDAV 在 PROPFIND 中省略引号，传输响应和条件请求使用标准 ETag。
+    // 部分 WebDAV 服务在列举或传输响应中省略引号，条件请求使用标准 ETag。
     (!tag.is_empty() && tag != "*" &&
         tag.bytes().all(|byte| byte == b'!' || (b'#'..=b'~').contains(&byte) && byte != b','))
         .then(|| format!("{prefix}\"{tag}\""))
@@ -596,7 +598,7 @@ fn parse_multistatus(base_url: &str, source: &str) -> Result<Vec<WebDavRemoteFil
                     .to_owned();
                 match field.as_deref() {
                     Some(name) if tag(name, b"href") => href = Some(value),
-                    Some(name) if tag(name, b"getetag") => etag = listing_etag(value),
+                    Some(name) if tag(name, b"getetag") => etag = normalize_etag(&value),
                     Some(name) if tag(name, b"getcontentlength") => size = value.parse().ok(),
                     _ => {}
                 }

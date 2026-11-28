@@ -103,7 +103,7 @@ let policy = WebDavSyncPolicy::new(endpoint, username, password)?
 | 重命名 | ~MOVE~ + ~Destination~ + ~Overwrite: F~ | ~201~ 或 ~204~ | 为旧路径和新路径分别产生文件记录。 |
 | 显式删除 | ~DELETE~ | ~204~ | action 为 ~Deleted~ ；只执行 Core 判定的条件删除意图。 |
 
-WsgiDAV 的 ~PROPFIND~ 可能返回省略引号的 ETag。列举解析将单个合法版本值转换为带引号的 HTTP ETag，弱版本仍保留 ~W/~ 前缀。条件下载继续校验响应版本，已知远端版本的写入必须使用条件 ~PUT~ 。远端不提供 ETag 时，adapter 不得无条件更新已有文件，而应以 ~OrgRepoSyncFileState::Conflict~ 或可见失败结果结束该文件记录。
+WsgiDAV 和坚果云可能在 ~PROPFIND~ 返回省略引号的 ETag，坚果云的 ~GET~ 响应也可能省略引号。列举、下载与上传响应将单个合法版本值转换为带引号的 HTTP ETag，弱版本仍保留 ~W/~ 前缀。条件下载继续校验响应版本，已知远端版本的写入必须使用条件 ~PUT~ 。远端不提供 ETag 时，adapter 不得无条件更新已有文件，而应以 ~OrgRepoSyncFileState::Conflict~ 或可见失败结果结束该文件记录。
 
 * Core 同步设计入口
 

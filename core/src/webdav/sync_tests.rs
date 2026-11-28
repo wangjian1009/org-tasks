@@ -17,6 +17,7 @@ struct Dav {
     invalid_listing: bool,
     omit_put_etag: bool,
     unquoted_listing_etag: bool,
+    unquoted_transfer_etag: bool,
     get_etag: BTreeMap<String, String>,
     transform_put: BTreeMap<String, Vec<u8>>,
     pause: Option<(String, Arc<tokio::sync::Notify>, Arc<tokio::sync::Notify>)>,
@@ -50,6 +51,7 @@ async fn server(
         invalid_listing: false,
         omit_put_etag: false,
         unquoted_listing_etag: false,
+        unquoted_transfer_etag: false,
         get_etag: BTreeMap::new(),
         transform_put: BTreeMap::new(),
         pause: None,
@@ -191,7 +193,11 @@ async fn server(
                     _ => (500, Vec::new(), None),
                 }
             };
-            let etag = etag.map(|e| format!("ETag: {e}\r\n")).unwrap_or_default();
+            let omit_quotes = shared.lock().unwrap().unquoted_transfer_etag;
+            let etag = etag.map(|value| {
+                let value = if omit_quotes { value.trim_matches('"') } else { &value };
+                format!("ETag: {value}\r\n")
+            }).unwrap_or_default();
             stream.write_all(format!("HTTP/1.1 {status} Result\r\nContent-Length: {}\r\n{etag}Connection: close\r\n\r\n", body.len()).as_bytes()).await.unwrap();
             stream.write_all(&body).await.unwrap();
         }
@@ -2637,10 +2643,20 @@ async fn downloaded_content_uses_the_get_response_etag_and_rejects_strong_versio
 
 
 #[tokio::test]
-async fn wsgidav_unquoted_listing_etag_matches_quoted_transfer_version() {
+async fn unquoted_listing_etag_matches_quoted_or_unquoted_transfer_versions() {
+    for unquoted_transfer_etag in [false, true] {
+        verify_unquoted_listing_etag(unquoted_transfer_etag).await;
+    }
+}
+
+async fn verify_unquoted_listing_etag(unquoted_transfer_etag: bool) {
     let (mut repo, root) = repo().await;
     let (policy, state, worker) = server(&[("a.org", b"* TODO Remote\n")]).await;
-    state.lock().unwrap().unquoted_listing_etag = true;
+    {
+        let mut dav = state.lock().unwrap();
+        dav.unquoted_listing_etag = true;
+        dav.unquoted_transfer_etag = unquoted_transfer_etag;
+    }
 
     let initial = sync(&mut repo, &policy, 1).await;
     assert_eq!(initial.result, Some(OrgRepoSyncResult::Succeeded));
@@ -2658,9 +2674,11 @@ async fn wsgidav_unquoted_listing_etag_matches_quoted_transfer_version() {
         .unwrap();
     let update = sync(&mut repo, &policy, 2).await;
     assert_eq!(update.result, Some(OrgRepoSyncResult::Succeeded));
+    let uploaded_version = baseline_index(&root).await["entries"]["a.org"]["version"]["etag"].clone();
     {
         let dav = state.lock().unwrap();
         assert_eq!(dav.files["a.org"].data, b"* TODO Updated\n");
+        assert_eq!(uploaded_version, dav.files["a.org"].etag);
         for method in ["GET ", "PUT "] {
             assert!(dav.requests.iter().any(|request| {
                 request.starts_with(method) && request.contains("if-match: \"v1\"")
