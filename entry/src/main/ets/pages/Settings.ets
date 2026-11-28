@@ -23,6 +23,7 @@ import { MessageBar } from '../components/controls/MessageBar'
 import { EmptyState } from '../components/controls/EmptyState'
 import { SettingsGroup } from '../components/controls/SettingsGroup'
 import { SettingsRow } from '../components/controls/SettingsRow'
+import { AppIcon } from '../components/controls/AppIcon'
 import { SettingsChoiceRow } from '../components/controls/SettingsChoiceRow'
 import { PopupMenuItem } from '../components/controls/PopupMenu'
 import { FileTargetSheet } from '../components/editors/FileTargetSheet'
@@ -342,12 +343,8 @@ struct Settings {
     return this.appLinkCatalog.find((app: AppLinkCatalogEntry): boolean => app.id === bundleName)?.name ?? localizedText($r('app.string.text_no_such_application_in_directory'))
   }
 
-  private appLinkIcon(bundleName: string): Resource | undefined {
-    if (!bundleName) return undefined
-    const target = this.appLinkTargets.get(bundleName)?.icon
-    if (target) return target
-    const app = this.appLinkCatalog?.find((entry: AppLinkCatalogEntry): boolean => entry.id === bundleName)
-    return app?.icon ? $rawfile(app.icon) : undefined
+  private appLinkBundledIcon(bundleName: string): string {
+    return this.appLinkCatalog?.find((entry: AppLinkCatalogEntry): boolean => entry.id === bundleName)?.icon ?? ''
   }
 
   private async refreshAppLinks(): Promise<void> {
@@ -740,7 +737,7 @@ struct Settings {
   @Builder
   appLinkRow(name: string, bundleName: string) {
     SettingsRow({ title: name, value: bundleName ? this.appLinkTargetLabel(bundleName) : localizedText($r('app.string.text_unbound')),
-      appIcon: this.appLinkIcon(bundleName) ?? $r('app.media.ui_link_app'),
+      appIcon: this.appLinkTargets.get(bundleName)?.icon, bundledAppIcon: this.appLinkBundledIcon(bundleName), showAppIcon: true,
       action: (): void => { this.chooseAppLink(name) }, disabled: this.appLinkBusy })
   }
 
@@ -764,9 +761,7 @@ struct Settings {
           Column() {
             ForEach(this.appLinkCandidates, (candidate: AppLinkCatalogEntry) => {
               Row({ space: 12 }) {
-                Image(candidate.iconResource ?? (candidate.icon ? $rawfile(candidate.icon) : $r('app.media.ui_link_app')))
-                  .width(36).height(36).objectFit(ImageFit.Contain)
-                  .borderRadius(8).accessibilityLevel('no')
+                AppIcon({ systemIcon: candidate.iconResource, bundledIcon: candidate.icon ?? '' })
                 Text(candidate.name).fontSize(17).fontColor(UiColor.text).layoutWeight(1)
                 if (candidate.id === this.appLinkPickerBundle) {
                   Text($r('app.string.text_current_binding')).fontSize(13).fontColor(UiColor.primary)

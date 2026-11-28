@@ -2,6 +2,7 @@ import { localizedText } from '../ui/LocalizedText'
 import { pasteboard } from '@kit.BasicServicesKit'
 import { display } from '@kit.ArkUI'
 import { PopupMenu, PopupMenuItem } from './controls/PopupMenu'
+import { AppIcon } from './controls/AppIcon'
 import { InternalLinkProcessor } from '../ui/InternalLinkProcessor'
 import { LINK_PROTOCOLS, LinkProtocolChoice, linkProtocol, switchLinkProtocol, internalLinkTarget } from '../ui/LinkPresentation'
 import { common, Want } from '@kit.AbilityKit'
@@ -19,7 +20,7 @@ import { AppLinkManager, appLinkName, openAppLink } from '../services/AppLinkSer
 
 interface MapAppChoice {
   title: string
-  icon: Resource
+  bundledIcon: string
   contextLabel: string
   description: string
   supported: boolean
@@ -546,8 +547,7 @@ export struct LinkView {
       Divider().color(UiColor.divider).margin({ left: 24, right: 24 })
       ForEach(this.mapChoices, (choice: MapAppChoice) => {
         Row({ space: 12 }) {
-          Image(choice.icon).width(36).height(36).objectFit(ImageFit.Contain).borderRadius(8)
-            .grayscale(choice.supported ? 0 : 1).opacity(choice.supported ? 1 : 0.5).accessibilityLevel('no')
+          AppIcon({ bundledIcon: choice.bundledIcon, fallback: $r('app.media.ui_link_geo'), dimmed: !choice.supported })
           Column({ space: 4 }) {
             Text(choice.title).fontSize(20).fontWeight(FontWeight.Medium)
               .fontColor(choice.supported ? UiColor.text : UiColor.disabled)
@@ -845,8 +845,8 @@ async function openExternalLink(context: common.UIAbilityContext, href: string, 
 
 async function openMapChooser(context: common.UIAbilityContext, uri: string, chooser: (choices: MapAppChoice[]) => void): Promise<void> {
   const choices: MapAppChoice[] = [
-    mapChoice(context, localizedText($r('app.string.text_amap')), $r('app.media.map_app_amap'), 'com.amap.hmapp', uri),
-    mapChoice(context, localizedText($r('app.string.text_petal_maps')), $r('app.media.map_app_petal'), 'com.huawei.hmos.maps.app', uri)
+    mapChoice(context, localizedText($r('app.string.text_amap')), 'app-links/icons/third_party_map_app_amap.png', 'com.amap.hmapp', uri),
+    mapChoice(context, localizedText($r('app.string.text_petal_maps')), 'app-links/icons/third_party_map_app_petal.png', 'com.huawei.hmos.maps.app', uri)
   ]
   chooser(choices)
 }
@@ -858,7 +858,7 @@ function geoIsZero(href: string): boolean {
   return /^0(?:\.0+)?\s*,\s*0(?:\.0+)?$/.test(coordinates)
 }
 
-function mapChoice(context: common.UIAbilityContext, title: string, icon: Resource, bundleName: string,
+function mapChoice(context: common.UIAbilityContext, title: string, bundledIcon: string, bundleName: string,
   uri: string): MapAppChoice {
   const search = geoSearchAddress(uri)
   const coordinates = geoCoordinates(uri)
@@ -866,7 +866,7 @@ function mapChoice(context: common.UIAbilityContext, title: string, icon: Resour
   const supported = !(bundleName === 'com.amap.hmapp' && Boolean(search))
   return {
     title,
-    icon,
+    bundledIcon,
     contextLabel,
     description: search ? (supported ? localizedText($r('app.string.text_search_for_addresses_in_maps')) : localizedText($r('app.string.text_address_search_is_unavailable'))) : localizedText($r('app.string.text_open_coordinates_on_the_map')),
     supported,

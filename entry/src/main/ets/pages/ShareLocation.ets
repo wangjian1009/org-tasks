@@ -11,6 +11,7 @@ import { compareRecords } from '../ui/QueryOrderPresentation'
 import { shareLocationTaskQueries } from '../services/TaskViewQueries'
 import { DeviceBadgeService } from '../services/DeviceBadgeService'
 import { ListSectionHeader } from '../components/controls/ListSectionHeader'
+import { AppIcon } from '../components/controls/AppIcon'
 
 @Entry
 @Component
@@ -164,8 +165,10 @@ struct ShareLocation {
     if (this.location) {
       Column({ space: 6 }) {
         Row({ space: 12 }) {
-          Image(this.location.source === 'amap' ? $r('app.media.map_app_amap') : $r('app.media.map_app_petal'))
-            .width(36).height(36).borderRadius(8)
+          AppIcon({
+            bundledIcon: this.location.source === 'amap' ? 'app-links/icons/third_party_map_app_amap.png' : 'app-links/icons/third_party_map_app_petal.png',
+            fallback: $r('app.media.ui_link_geo')
+          })
           Column({ space: 4 }) {
             Text(this.location.label || localizedText($r('app.string.text_share_location'))).fontSize(19).fontWeight(FontWeight.Medium).fontColor(UiColor.text)
             Text(this.locationText()).fontSize(14).fontColor(UiColor.secondary).maxLines(2)

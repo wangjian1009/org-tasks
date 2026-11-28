@@ -10,6 +10,27 @@
       "cppFlags": ""
     }
   },
+  "buildOptionSet": [
+    {
+      "name": "releaseResources",
+      "resOptions": {
+        "ignoreResourcePattern": [
+          "**/third_party_*.png"
+        ]
+      }
+    }
+  ],
+  "buildModeBinder": [
+    {
+      "buildModeName": "release",
+      "mappings": [
+        {
+          "targetName": "default",
+          "buildOptionName": "releaseResources"
+        }
+      ]
+    }
+  ],
   "targets": [
     {
       "name": "default",

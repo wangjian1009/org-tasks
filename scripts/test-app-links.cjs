@@ -19,6 +19,51 @@ function compile(source, mocks = {}, bindings = {}) {
 }
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 const tick = () => new Promise(resolve => setImmediate(resolve));
+test('图标缺失或无法加载时切换到通用图标，来源变更后重新解析', () => {
+  const source = fs.readFileSync('entry/src/main/ets/components/controls/AppIcon.ets', 'utf8')
+    .replace(/@Component\n|@Prop |@Watch\('[^']+'\) |@State /g, '')
+    .replace('export struct AppIcon', 'export class AppIcon');
+  const appImages = [];
+  let reportImageError;
+  const modifier = {
+    width() { return this; }, height() { return this; }, objectFit() { return this; },
+    borderRadius() { return this; }, grayscale() { return this; }, opacity() { return this; },
+    accessibilityLevel() { return this; },
+    onError(handler) { reportImageError = handler; return this; }
+  };
+  const { AppIcon } = compile(source, {}, {
+    $r: name => name,
+    $rawfile: name => 'raw:' + name,
+    Image(icon) { appImages.push(icon); return modifier; },
+    ImageFit: { Contain: 'contain' }
+  });
+  const icon = new AppIcon();
+  let files = [];
+  icon.getUIContext = () => ({ getHostContext: () => ({ resourceManager: {
+    getRawFileListSync(directory) {
+      assert.equal(directory, 'app-links/icons');
+      return files;
+    }
+  } }) });
+  icon.bundledIcon = 'app-links/icons/third_party_test.png';
+  icon.aboutToAppear();
+  icon.build();
+  assert.equal(appImages.at(-1), 'app.media.ui_link_app');
+
+  files = ['third_party_test.png'];
+  icon.sourceChanged();
+  icon.build();
+  assert.equal(appImages.at(-1), 'raw:' + icon.bundledIcon);
+
+  icon.systemIcon = { id: 1 };
+  icon.sourceChanged();
+  icon.build();
+  assert.equal(appImages.at(-1), icon.systemIcon);
+  reportImageError();
+  icon.build();
+  assert.equal(appImages.at(-1), 'app.media.ui_link_app');
+});
+
 test('目录应用并发检测，已安装的 HarmonyOS 包可见，未安装项不影响其他应用', async () => {
   const checks = [], gate = deferred();
   const { AppLinkManager } = compile(fs.readFileSync('entry/src/main/ets/services/AppLinkService.ets', 'utf8'), {

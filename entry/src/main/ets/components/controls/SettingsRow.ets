@@ -1,4 +1,5 @@
 import { UiColor } from '../../ui/Theme'
+import { AppIcon } from './AppIcon'
 
 @Component
 export struct SettingsRow {
@@ -7,6 +8,8 @@ export struct SettingsRow {
   @Prop detail: string = ''
   @Prop icon: Resource | undefined = undefined
   @Prop appIcon: Resource | undefined = undefined
+  @Prop bundledAppIcon: string = ''
+  @Prop showAppIcon: boolean = false
   @Prop divider: boolean = true
   @Prop disclosure: boolean = true
   @Prop disclosureIcon: Resource = $r('app.media.ui_next')
@@ -16,8 +19,8 @@ export struct SettingsRow {
 
   build() {
     Row({ space: 12 }) {
-      if (this.appIcon) {
-        Image(this.appIcon).width(24).height(24).objectFit(ImageFit.Contain).accessibilityLevel('no')
+      if (this.showAppIcon || this.appIcon) {
+        AppIcon({ systemIcon: this.appIcon, bundledIcon: this.bundledAppIcon, iconSize: 24, radius: 0 })
       } else if (this.icon) {
         Image(this.icon).width(20).height(20).fillColor(UiColor.secondary).accessibilityLevel('no')
       }
