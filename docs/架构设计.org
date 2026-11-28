@@ -94,7 +94,7 @@ Harmony 配置 ID 与 Core 仓库 ID 当前是不同身份，必须按 [[file:ha
 | ~oh-package.json5~ | Harmony 模块依赖。 |
 | ~src/main/cpp/napi_init.cpp~ | N-API 对象注册、参数与结果编组，链接 Rust 静态库。 |
 | ~src/main/cpp/types/liborg_tasks_harmony/index.d.ts~ | Native 接口类型声明。 |
-| ~src/main/module.json5~ | 模块清单、权限与后台任务注册。 |
+| ~src/main/module.json5~ | 模块清单、权限与后台任务注册。Org 仓库使用应用可访问的目录，配置导入与导出使用系统文件选择器或分享授权。 |
 | ~src/main/resources/~ | 字符串、颜色、媒体与页面路由；图标资源放在 ~base/media/~ 。 |
 | ~src/main/ets/models/~ | ArkTS 宿主配置与数据投影。 |
 | ~src/main/ets/services/~ | ~NativeCoreService~ 调用封装、 ~AppConfigService~ 配置、 ~CredentialService~ 凭据与 ~CalendarSync~ 系统日历接入。 |

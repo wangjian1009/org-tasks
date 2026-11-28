@@ -224,8 +224,8 @@ test('主界面首次显示且在前台时同步一次，恢复前台和重新�
       if (name === '../services/NotificationManager') return { NotificationManager: { async start(){},resume(){},stop(){},hasMissingRepository(){return false;} } };
       if (name === '../services/DeviceBadgeService') return { DeviceBadgeService: { start() {}, stop() {}, close() {} } };
       if (name === '../services/AppDataManager') return {AppDataManager:{shared:()=>({start:async()=>{}}),close:async()=>{}}};
-      if (name === '../services/ReminderManager') return { ReminderManager: { start() {}, refresh() {}, stop() {} } };
-      if (name === '../services/NotificationPermissionService') return { NotificationPermissionService: { async start() {}, stop() {} } };
+      if (name === '../services/ReminderManager') return { ReminderManager: { start() {}, async refresh() {}, stop() {} } };
+      if (name === '../services/NotificationPermissionService') return { NotificationPermissionService: { enterForeground() {}, stop() {} } };
       if (name === '../services/BackgroundRepositorySyncService') return { BackgroundRepositorySyncService: { async start() { backgroundRequests++; } } };
       if (name === '../ui/Theme') return { UiColor: {} };
       return {};

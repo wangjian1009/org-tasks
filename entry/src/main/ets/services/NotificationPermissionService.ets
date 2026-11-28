@@ -30,23 +30,10 @@ export class NotificationPermissionService {
     return state
   }
 
-  // 由主窗口内容就绪与前台生命周期共同触发，不由角标刷新或后台业务调用。
-  static start(context: common.UIAbilityContext): Promise<void> {
+  static enterForeground(): void {
+    if (NotificationPermissionService.foreground) return
     NotificationPermissionService.foreground = true
-    const session = ++NotificationPermissionService.session
-    return NotificationPermissionService.serialize(async (): Promise<void> => {
-      if (!NotificationPermissionService.active(session)) return
-      const enabled = await NotificationPermissionService.enabled()
-      const store = await PreferencesStore.open(context, STORE_NAME)
-      const handled = await store.get(HANDLED_KEY, false) === true
-      if (!NotificationPermissionService.active(session)) return
-      if (enabled) {
-        if (!handled) await NotificationPermissionService.mark(store, true)
-        await DeviceBadgeService.refresh(context)
-      } else if (!handled) {
-        await NotificationPermissionService.request(context, store, session)
-      }
-    })
+    NotificationPermissionService.session++
   }
 
   static stop(): void {
@@ -103,7 +90,7 @@ export class NotificationPermissionService {
 
   private static async request(context: common.UIAbilityContext, store: PreferencesStore, session: number): Promise<void> {
     if (!NotificationPermissionService.active(session)) return
-    // 先落盘，避免系统弹窗期间进程退出导致下次启动重复自动请求。
+    // 先保存请求标记，重启后仍能从设置打开系统通知管理。
     await NotificationPermissionService.mark(store, true)
     if (!NotificationPermissionService.active(session)) {
       await NotificationPermissionService.mark(store, false)

@@ -86,79 +86,145 @@ function fixture(values = new Map()) {
     './DeviceBadgeService': { DeviceBadgeService: { async refresh(actual) { assert.equal(actual, context); badges++; } } }
   }).NotificationPermissionService;
   return { service, context, values, events,
-    start() { return service.start(context); }, manage() { return service.manage(context); }, state() { return service.state(context); },
+    enterForeground() { service.enterForeground(); }, manage() { return service.manage(context); }, state() { return service.state(context); },
     enabled(value) { enabled = value; }, response(value) { response = value; },
     hold(value) { gate = value; }, holdCheck(value) { checkGate = value; }, holdFlush(value) { flushGate = value; },
     failStorage(value = true) { failStorage = value; }, counts() { return { calls, opens, badges, checks }; } };
 }
 
-test('首次前台请求前先持久化标记，允许后立即刷新角标', async () => {
-  const f = fixture(); assert.equal(await f.state(), 'unrequested');
-  await f.start(); assert.equal(await f.state(), 'enabled');
+test('启动、恢复前台和读取授权摘要都不发起通知申请', async () => {
+  const f = fixture();
+  f.enterForeground();
+  assert.equal(await f.state(), 'unrequested');
+  f.service.stop();
+  f.enterForeground();
+  assert.equal(await f.state(), 'unrequested');
+  assert.equal(f.counts().calls, 0);
+  assert.equal(f.values.has('notificationPromptHandled'), false);
+});
+
+test('首次点击设置入口先持久化标记，允许后刷新角标', async () => {
+  const f = fixture();
+  f.enterForeground();
+  await f.manage();
+  assert.equal(await f.state(), 'enabled');
   assert.equal(f.values.get('notificationPromptHandled'), true);
-  assert.equal(f.counts().calls, 1); assert.equal(f.counts().badges, 1);
-  await f.start(); assert.equal(f.counts().calls, 1);
+  assert.equal(f.counts().calls, 1);
+  assert.equal(f.counts().badges, 1);
 });
 
-test('拒绝后重启进程不自动请求，主动入口打开系统设置', async () => {
-  const f = fixture(); f.response('deny'); await f.start();
-  assert.equal(await f.state(), 'disabled'); assert.equal(f.counts().badges, 0);
-  f.service.stop(); await f.start(); assert.equal(f.counts().calls, 1);
-  const restarted = fixture(f.values); await restarted.start();
-  assert.equal(restarted.counts().calls, 0); await restarted.manage();
-  assert.equal(restarted.counts().opens, 1); assert.equal(restarted.counts().calls, 0);
+test('拒绝后重启仍显示关闭，再点设置入口打开系统设置', async () => {
+  const f = fixture();
+  f.response('deny');
+  f.enterForeground();
+  await f.manage();
+  assert.equal(await f.state(), 'disabled');
+  assert.equal(f.counts().badges, 0);
+  const restarted = fixture(f.values);
+  restarted.enterForeground();
+  assert.equal(restarted.counts().calls, 0);
+  await restarted.manage();
+  assert.equal(restarted.counts().opens, 1);
+  assert.equal(restarted.counts().calls, 0);
 });
 
-test('旧用户已允许则补记标记，之后系统撤销也不自动请求', async () => {
-  const f = fixture(); f.enabled(true); await f.start();
-  assert.equal(f.values.get('notificationPromptHandled'), true); assert.equal(f.counts().calls, 0);
-  f.enabled(false); assert.equal(await f.state(), 'disabled');
-  await f.start(); assert.equal(f.counts().calls, 0);
-  f.enabled(true); await f.start(); assert.equal(f.counts().badges, 2);
+test('系统已经开启通知时从设置进入系统管理', async () => {
+  const f = fixture();
+  f.enabled(true);
+  f.enterForeground();
+  assert.equal(await f.state(), 'enabled');
+  await f.manage();
+  assert.equal(f.counts().opens, 1);
+  assert.equal(f.counts().calls, 0);
 });
 
-test('技术失败撤回首次标记，不当成拒绝，后续允许重试', async () => {
-  const f = fixture(); f.response('error');
-  await assert.rejects(f.start(), /1600003/); assert.equal(await f.state(), 'unrequested');
-  f.response('allow'); await f.manage(); assert.equal(f.counts().calls, 2); assert.equal(f.counts().badges, 1);
+test('技术失败撤回首次标记，下一次点击可以重试', async () => {
+  const f = fixture();
+  f.enterForeground();
+  f.response('error');
+  await assert.rejects(f.manage(), /1600003/);
+  assert.equal(await f.state(), 'unrequested');
+  f.response('allow');
+  await f.manage();
+  assert.equal(f.counts().calls, 2);
+  assert.equal(f.counts().badges, 1);
 });
 
 test('本地标记保存失败不能发起系统弹窗', async () => {
-  const f = fixture(); f.failStorage(); await assert.rejects(f.start(), /保存失败/);
+  const f = fixture();
+  f.enterForeground();
+  f.failStorage();
+  await assert.rejects(f.manage(), /保存失败/);
   assert.equal(f.counts().calls, 0);
   assert.equal(await f.state(), 'unrequested');
-  f.failStorage(false); await f.manage(); assert.equal(f.counts().calls, 1);
+  f.failStorage(false);
+  await f.manage();
+  assert.equal(f.counts().calls, 1);
 });
 
-test('读取状态期间退到后台，不消费首次请求机会', async () => {
-  const f = fixture(), gate = deferred(); f.holdCheck(gate);
-  const running = f.start(); await tick(); f.service.stop(); gate.resolve(); await running;
-  assert.equal(f.counts().calls, 0); assert.equal(f.values.has('notificationPromptHandled'), false);
-  await f.manage(); assert.equal(f.counts().opens, 0); assert.equal(f.counts().calls, 0);
-  await f.start(); assert.equal(f.counts().calls, 1);
+test('读取状态期间退到后台，恢复后仍需用户再次点击', async () => {
+  const f = fixture(), gate = deferred();
+  f.enterForeground();
+  f.holdCheck(gate);
+  const running = f.manage();
+  await tick();
+  f.service.stop();
+  gate.resolve();
+  await running;
+  assert.equal(f.counts().calls, 0);
+  assert.equal(f.values.has('notificationPromptHandled'), false);
+  await f.manage();
+  assert.equal(f.counts().opens, 0);
+  f.enterForeground();
+  assert.equal(f.counts().calls, 0);
+  await f.manage();
+  assert.equal(f.counts().calls, 1);
 });
 
-test('标记落盘期间退到后台会撤回标记，恢复前台后仍可请求', async () => {
-  const f = fixture(), gate = deferred(); f.holdFlush(gate);
-  const running = f.start(); await tick(); f.service.stop(); gate.resolve(); await running;
-  assert.equal(f.counts().calls, 0); assert.equal(f.values.get('notificationPromptHandled'), false);
-  await f.start(); assert.equal(f.counts().calls, 1);
+test('标记落盘期间退到后台会撤回标记', async () => {
+  const f = fixture(), gate = deferred();
+  f.enterForeground();
+  f.holdFlush(gate);
+  const running = f.manage();
+  await tick();
+  f.service.stop();
+  gate.resolve();
+  await running;
+  assert.equal(f.counts().calls, 0);
+  assert.equal(f.values.get('notificationPromptHandled'), false);
+  f.enterForeground();
+  await f.manage();
+  assert.equal(f.counts().calls, 1);
 });
 
-test('授权窗口未完成时重复前台检查串行执行，最多一个系统授权窗口', async () => {
-  const f = fixture(), gate = deferred(); f.hold(gate);
-  const first = f.start(); await tick();
-  const second = f.start(); await tick(); assert.equal(f.counts().calls, 1);
-  gate.resolve(); await Promise.all([first, second]); assert.equal(f.counts().calls, 1);
+test('授权窗口未完成时重复动作不会发起第二次授权请求', async () => {
+  const f = fixture(), gate = deferred();
+  f.enterForeground();
+  f.hold(gate);
+  const first = f.manage();
+  await tick();
+  const second = f.manage();
+  await tick();
+  assert.equal(f.counts().calls, 1);
+  gate.resolve();
+  await Promise.all([first, second]);
+  assert.equal(f.counts().calls, 1);
 });
 
-test('从系统设置返回重新读取授权状态，已开启时刷新角标', async () => {
-  const f = fixture(); f.response('deny'); await f.start(); await f.manage();
-  assert.equal(f.counts().opens, 1); f.enabled(true); await f.start();
-  assert.equal(await f.state(), 'enabled'); assert.equal(f.counts().badges, 1);
+test('从系统设置返回重新读取权限，已开启时刷新角标', async () => {
+  const f = fixture();
+  f.enterForeground();
+  f.response('deny');
+  await f.manage();
+  await f.manage();
+  assert.equal(f.counts().opens, 1);
+  f.enabled(true);
+  await f.service.refresh(f.context);
+  assert.equal(await f.state(), 'enabled');
+  assert.equal(f.counts().badges, 1);
 });
 
-test('主窗口与前台两个条件均满足才检查授权，后台及销毁停止请求', async () => {
+test('主窗口就绪后启用设置授权入口，后台及销毁停止受理', async () => {
   const starts = [], stops = [], loads = [];
   const Ability = load('entryability/EntryAbility', {
     '../services/NativeCoreService': { NativeCoreService: { start() {} } },
@@ -173,7 +239,7 @@ test('主窗口与前台两个条件均满足才检查授权，后台及销毁�
     '../services/NotificationManager': { NotificationManager: { async start() {}, resume() {}, stop() {}, hasMissingRepository() { return false; } } },
     '../services/HttpApiService': { HttpApiService: { attachWindow() {}, async start() {}, async stop() {} } },
     '../services/NotificationPermissionService': { NotificationPermissionService: {
-      async start(context) { starts.push(context); }, stop() { stops.push(true); }
+      enterForeground() { starts.push(true); }, stop() { stops.push(true); }
     } },
     '../ui/Theme': { UiColor: {} }
   }, { LocalStorage: class {} }).default;
@@ -183,7 +249,7 @@ test('主窗口与前台两个条件均满足才检查授权，后台及销毁�
   ability.onForeground(); assert.equal(starts.length, 0);
   await ability.onWindowStageCreate(stage); assert.equal(starts.length, 0);
   ability.onBackground(); loads[0]({ code: 0 }); assert.equal(starts.length, 0);
-  ability.onForeground(); assert.deepEqual(starts, [ability.context]);
+  ability.onForeground(); assert.deepEqual(starts, [true]);
   ability.onDestroy(); assert.equal(stops.length, 2);
 });
 

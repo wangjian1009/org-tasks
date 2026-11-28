@@ -148,15 +148,6 @@ struct Settings {
     }
   }
 
-  notificationDetail(): string {
-    if (this.notificationBusy) return localizedText($r('app.string.text_processing'))
-    if (this.notificationState === 'enabled') return localizedText($r('app.string.text_notification_is_open_management_systems_notification_settings'))
-    if (this.notificationState === 'disabled') return localizedText($r('app.string.text_notifier_not_started_go_to_system_settings'))
-    if (this.notificationState === 'unrequested') return localizedText($r('app.string.text_open_notification'))
-    if (this.notificationState === 'error') return localizedText($r('app.string.text_status_reading_failed_tap_to_try_again'))
-    return localizedText($r('app.string.text_reading'))
-  }
-
   async manageNotifications(): Promise<void> {
     if (this.notificationBusy || this.calendarBusy || this.notificationState === 'loading') return
     this.notificationBusy = true
@@ -170,11 +161,6 @@ struct Settings {
       this.message = localizedText($r('app.string.text_update_of_notification_settings_failed'), String(coreErrorMessage(error as CoreBridgeError)))
       await this.loadNotificationState()
     } finally { this.notificationBusy = false }
-  }
-  notificationActionTitle(): string {
-    if (this.notificationState === 'unrequested') return localizedText($r('app.string.text_open_notification'))
-    if (this.notificationState === 'error') return localizedText($r('app.string.text_retry'))
-    return localizedText($r('app.string.text_go_to_system_settings'))
   }
   async loadCalendarState(refreshEvents: boolean = false): Promise<void> {
     const revision = ++this.calendarRevision
@@ -537,8 +523,10 @@ struct Settings {
         .bindMenu(this.languageMenuOpen, this.languageMenu(), { placement: Placement.BottomRight,
           onDisappear: (): void => { this.languageMenuOpen = false } })
       SettingsRow({ title: localizedText($r('app.string.text_notifications_and_corner_signs')), value: this.notificationState === 'enabled' ? localizedText($r('app.string.text_enabled')) : this.notificationState === 'loading' ? localizedText($r('app.string.text_reading_2')) : localizedText($r('app.string.text_unopened')),
-        detail: this.notificationState === 'error' ? localizedText($r('app.string.text_couldn_t_load_tap_to_retry')) : '', icon: $r('app.media.ui_info'),
-        action: (): void => { this.manageNotifications() } })
+        detail: this.notificationState === 'unrequested' ? localizedText($r('app.string.text_open_notification')) :
+          this.notificationState === 'error' ? localizedText($r('app.string.text_couldn_t_load_tap_to_retry')) : '',
+        icon: $r('app.media.ui_info'), disabled: this.notificationBusy || this.notificationState === 'loading',
+        action: (): void => { this.manageNotifications() } }).id('notification_permission')
       SettingsRow({ title: localizedText($r('app.string.text_task_reminders')), value: this.reminderEnabled ? localizedText($r('app.string.text_enabled')) : localizedText($r('app.string.text_closed')), icon: $r('app.media.ui_reminder'),
         action: (): void => { this.openSection('任务提醒') } })
       SettingsRow({ title: localizedText($r('app.string.help_center')), icon: $r('app.media.ui_info'),

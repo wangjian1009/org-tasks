@@ -80,7 +80,7 @@ test('普通启动不启用 HTTP，仅显式布尔测试参数生效，销毁停
     '../services/RepositorySyncService': { emptyRepositorySyncState() { return {}; } },
     '../services/DeviceBadgeService': { DeviceBadgeService: { close() {} } },
     '../services/DataSetManager': {},
-    '../services/NotificationPermissionService': { NotificationPermissionService: { stop() {} } },
+    '../services/NotificationPermissionService': { NotificationPermissionService: { enterForeground() {}, stop() {} } },
     '../ui/Theme': { UiColor: {} }
   }, globals, 'main').default;
   const PrivateAbility = load('entryability/PrivateEntryAbility', {

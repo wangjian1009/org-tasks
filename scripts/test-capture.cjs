@@ -35,7 +35,7 @@ function etsLoader(mocks = {}, globals = {}) {
       if (dependency.endsWith('/SystemRepositoryService')) return {SystemRepositoryService:{isSystem:repo=>repo.id==='org-tasks-system',ensure:async()=>({id:'org-tasks-system',name:'系统仓库',rootDirectory:'/app/system-repository',webdavEnabled:false,excludedDirectories:[]})}};
       if (dependency.endsWith('/AppDataManager')) return {AppDataManager:{shared:()=>({start:async()=>{}}),close:async()=>{}}};
       if (dependency.endsWith('/DeviceBadgeService')) return { DeviceBadgeService: { async refresh() {}, start() {}, stop() {} } };
-      if (dependency.endsWith('/NotificationPermissionService')) return { NotificationPermissionService: { async start() {}, stop() {} } };
+      if (dependency.endsWith('/NotificationPermissionService')) return { NotificationPermissionService: { enterForeground() {}, stop() {} } };
       if (dependency.startsWith('.')) return load(path.relative(sourceRoot, path.resolve(path.dirname(filename), dependency)));
       throw new Error('缺少平台替身: ' + dependency);
     };
@@ -61,7 +61,7 @@ test('分享后直接加载收件箱，备忘新建和编辑冷暖启动均只�
     '../services/NativeCoreService': { NativeCoreService: { start() {} } },
     '../services/PrivacyConsentService': { PrivacyConsentService: { accepted: async () => true } },
     '../services/AppLinkService': { AppLinkManager: { shared: { start() {}, stop() {} } } },
-    '../services/ReminderManager': { ReminderManager: { refresh() {} } },
+    '../services/ReminderManager': { ReminderManager: { async refresh() {} } },
     '../services/SystemRepositoryService': { SystemRepositoryService: { ensure: () => initialization } },
     '../services/OnboardingService': { async prepareOnboarding() { return undefined; } },
     '@kit.AbilityKit': { UIAbility: class {} },

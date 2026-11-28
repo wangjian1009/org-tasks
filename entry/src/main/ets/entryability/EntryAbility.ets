@@ -99,7 +99,7 @@ export default class EntryAbility extends UIAbility {
       }
       this.contentReady = true
       this.startStartupSync()
-      this.checkNotificationPermission()
+      this.activateForegroundFeatures()
     })
   }
 
@@ -136,13 +136,10 @@ export default class EntryAbility extends UIAbility {
     this.loadMainPage(stage)
   }
 
-  private checkNotificationPermission(): void {
+  private activateForegroundFeatures(): void {
     if (!this.foreground || !this.contentReady) return
-    NotificationPermissionService.start(this.context).then((): void => {
-      if (this.foreground && this.contentReady) ReminderManager.refresh()
-    }).catch((error: Error): void => {
-      console.error(`检查通知授权失败：${error.message}`)
-    })
+    NotificationPermissionService.enterForeground()
+    ReminderManager.refresh().catch((error: Error): void => { console.error(`刷新任务提醒失败：${error.message}`) })
   }
 
   private startStartupSync(): void {
@@ -164,7 +161,7 @@ export default class EntryAbility extends UIAbility {
     if (NotificationManager.hasMissingRepository()) {
       DataSetManager.reloadRepositories().catch((error: Error): void => { console.error(`重新加载存储库失败：${error.message}`) })
     }
-    this.checkNotificationPermission()
+    this.activateForegroundFeatures()
   }
 
   onBackground(): void {

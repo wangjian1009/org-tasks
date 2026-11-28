@@ -185,10 +185,6 @@
       "value": "无标题"
     },
     {
-      "name": "file_permission_reason",
-      "value": "用于读取坚果云同步的 org 文件"
-    },
-    {
       "name": "heading_collapsed",
       "value": "已收起"
     },
