@@ -33,6 +33,7 @@ import { TaskStateCategory, taskStateCategoryLabel } from '../ui/TaskStatePresen
 import { isSystemRepository } from '../models/SystemRepository'
 import { NotificationPermissionService, NotificationPermissionState } from '../services/NotificationPermissionService'
 import { AppLanguage, loadAppLanguage, saveAppLanguage } from '../services/AppLanguage'
+import { PrivacyConsentService } from '../services/PrivacyConsentService'
 
 interface SettingsParams { section?: string }
 
@@ -542,8 +543,18 @@ struct Settings {
         action: (): void => { this.openSection('任务提醒') } })
       SettingsRow({ title: localizedText($r('app.string.help_center')), icon: $r('app.media.ui_info'),
         action: (): void => { PageNavigator.shared.pushPage(this.getUIContext(), { url: 'pages/Help' }) } })
+      SettingsRow({ title: localizedText($r('app.string.privacy_policy_title')), icon: $r('app.media.ui_link_web'),
+        action: (): void => { this.openPrivacyPolicy() } })
       SettingsRow({ title: localizedText($r('app.string.text_about_org_tasks')), icon: $r('app.media.ui_info'), divider: false,
         action: (): void => { this.openHelp('about') } })
+    }
+  }
+
+  private async openPrivacyPolicy(): Promise<void> {
+    try {
+      await PrivacyConsentService.openPolicy(this.getUIContext().getHostContext()! as common.UIAbilityContext)
+    } catch (_) {
+      this.message = localizedText($r('app.string.privacy_policy_open_failed'))
     }
   }
 

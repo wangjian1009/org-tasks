@@ -8,15 +8,31 @@ const TEST_ENTRY_PAGES: string[] = ['pages/Inbox', 'pages/Today', 'pages/Planned
   'pages/Anytime', 'pages/Someday', 'pages/Memo', 'pages/Logbook', 'pages/Trash', 'pages/Files']
 
 export default class PrivateEntryAbility extends EntryAbility {
+  private httpRequested: boolean | undefined = undefined
+  private ready = false
+
   async onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): Promise<void> {
+    this.readHttpRequest(want)
     await super.onCreate(want, launchParam)
-    if (want.parameters?.httpApiEnabled === true) this.startHttpApi()
+  }
+
+  protected applicationReady(): void {
+    this.ready = true
+    if (this.httpRequested === true) this.startHttpApi()
   }
 
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
-    if (want.parameters?.httpApiEnabled === true) this.startHttpApi()
-    else if (want.parameters?.httpApiEnabled === false) this.stopHttpApi()
+    const requested = this.readHttpRequest(want)
+    if (this.ready && requested === true) this.startHttpApi()
+    else if (this.ready && requested === false) this.stopHttpApi()
     super.onNewWant(want, launchParam)
+  }
+
+  private readHttpRequest(want: Want): boolean | undefined {
+    const value = want.parameters?.httpApiEnabled
+    if (typeof value !== 'boolean') return undefined
+    this.httpRequested = value
+    return value
   }
 
   protected destination(want: Want): PagePath | undefined {
@@ -35,7 +51,7 @@ export default class PrivateEntryAbility extends EntryAbility {
 
   onDestroy(): void {
     HttpApiService.attachWindow(undefined)
-    this.stopHttpApi()
+    if (this.ready) this.stopHttpApi()
     super.onDestroy()
   }
 

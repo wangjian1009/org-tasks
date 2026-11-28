@@ -1,12 +1,13 @@
-import { UIAbility, Want } from '@kit.AbilityKit'
+import { Want } from '@kit.AbilityKit'
 import { window } from '@kit.ArkUI'
+import { ConsentWindowAbility } from './ConsentWindowAbility'
 import { fileUri } from '@kit.CoreFileKit'
 import { CONFIG_FILE_EXTENSION } from '../services/ConfigTransfer'
 
-export default class ConfigImportAbility extends UIAbility {
+export default class ConfigImportAbility extends ConsentWindowAbility {
   private storage: LocalStorage = new LocalStorage()
 
-  onCreate(want: Want): void {
+  protected receiveWant(want: Want): void {
     if (want.action === 'ohos.want.action.viewData' && want.uri?.startsWith('file://')) {
       try {
         const file = new fileUri.FileUri(want.uri)
@@ -18,7 +19,7 @@ export default class ConfigImportAbility extends UIAbility {
     }
   }
 
-  async onWindowStageCreate(stage: window.WindowStage): Promise<void> {
+  protected async openWindow(stage: window.WindowStage): Promise<void> {
     try { await stage.loadContent('pages/ConfigImport', this.storage) }
     catch (_) {
       try { await this.context.terminateSelf() }

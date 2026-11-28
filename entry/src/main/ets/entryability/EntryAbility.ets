@@ -19,6 +19,7 @@ import { NotificationPermissionService } from '../services/NotificationPermissio
 import { SystemRepositoryService } from '../services/SystemRepositoryService'
 import { AppLinkManager } from '../services/AppLinkService'
 import { prepareOnboarding } from '../services/OnboardingService'
+import { PrivacyConsentService, privacyStorage } from '../services/PrivacyConsentService'
 
 interface MainPageStorage { entryView?: string; entryMemoCreate?: boolean; entryMemoId?: string }
 
@@ -31,19 +32,40 @@ export default class EntryAbility extends UIAbility {
   private onboarding: Promise<PageRoute | undefined> | undefined = undefined
   private hasDestination: boolean = false
 
+  private privacyCheck: Promise<boolean> | undefined = undefined
+  private startup: Promise<void> | undefined = undefined
+  private destroyed = false
+
   async onCreate(want: Want, launchParam: AbilityConstant.LaunchParam) {
     this.readDestination(want)
+    this.privacyCheck = PrivacyConsentService.accepted(this.context)
+    if (await this.privacyCheck && !this.destroyed) await this.startApplication()
+  }
+
+  private startApplication(): Promise<void> {
+    if (!this.startup) {
+      this.startup = this.initialize()
+      if (this.foreground) this.resumeForeground()
+    }
+    return this.startup
+  }
+
+  protected applicationReady(): void {}
+
+  private async initialize(): Promise<void> {
     NativeCoreService.start()
     AppLinkManager.shared.start(this.context)
     this.onboarding = SystemRepositoryService.ensure(this.context).then(() => prepareOnboarding(this.context))
       .catch((error: Error): undefined => { console.error(`初始化新手引导失败：${error.message}`); return undefined })
     await this.onboarding
+    if (this.destroyed) return
     AppDataManager.shared(this.context).start().catch((error: Error): void => { console.error(`初始化共享数据失败：${error.message}`) })
     try { this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_DARK) }
     catch (error) { console.error('设置应用深色模式失败') }
     if (!AppStorage.has('repositorySync')) AppStorage.setOrCreate('repositorySync', emptyRepositorySyncState())
     NotificationManager.start(this.context).catch((error: Error): void => { console.error(`初始化通知失败：${error.message}`) })
     await LegacySyncScheduleService.remove()
+    if (!this.destroyed) this.applicationReady()
   }
 
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam) {
@@ -90,11 +112,28 @@ export default class EntryAbility extends UIAbility {
         statusBarContentColor: UiColor.text,
         navigationBarContentColor: UiColor.text
       })
-      const onboarding = this.hasDestination ? undefined : await this.onboarding
-      if (onboarding && !this.hasDestination) this.initialPath = new PagePath([onboarding])
-      this.mainStage = windowStage
-      this.loadMainPage(windowStage)
+      const accepted = this.startup !== undefined || await (this.privacyCheck ?? PrivacyConsentService.accepted(this.context))
+      if (this.destroyed) return
+      if (accepted) await this.openApplication(windowStage)
+      else {
+        const storage = privacyStorage((): void => {
+          this.openApplication(windowStage).catch((): void => { console.error('初始化应用窗口失败') })
+        }, (): void => {
+          this.context.terminateSelf().catch((): void => { console.error('退出应用失败') })
+        })
+        await windowStage.loadContent('pages/PrivacyConsent', storage)
+      }
     } catch (error) { console.error('初始化应用窗口失败') }
+  }
+
+  private async openApplication(stage: window.WindowStage): Promise<void> {
+    if (this.destroyed) return
+    this.startApplication().catch((): void => { console.error('初始化应用服务失败') })
+    const onboarding = this.hasDestination ? undefined : await this.onboarding
+    if (this.destroyed) return
+    if (onboarding && !this.hasDestination) this.initialPath = new PagePath([onboarding])
+    this.mainStage = stage
+    this.loadMainPage(stage)
   }
 
   private checkNotificationPermission(): void {
@@ -113,8 +152,12 @@ export default class EntryAbility extends UIAbility {
   }
 
   onForeground(): void {
-    NotificationManager.resume()
     this.foreground = true
+    if (this.startup) this.resumeForeground()
+  }
+
+  private resumeForeground(): void {
+    NotificationManager.resume()
     this.startStartupSync()
     DeviceBadgeService.start(this.context)
     AppDataManager.shared(this.context).start().catch((error: Error): void => { console.error(`恢复共享数据失败：${error.message}`) })
@@ -126,18 +169,22 @@ export default class EntryAbility extends UIAbility {
 
   onBackground(): void {
     this.foreground = false
+    if (!this.startup) return
     NotificationPermissionService.stop()
     DeviceBadgeService.stop()
     BackgroundRepositorySyncService.start(this.context)
   }
 
   onDestroy(): void {
+    this.destroyed = true
+    this.foreground = false
+    this.mainStage = undefined
+    if (!this.startup) return
     AppLinkManager.shared.stop()
     DeviceBadgeService.close()
     AppDataManager.close().catch((): void => { console.error('关闭共享数据失败') })
     PageNavigator.shared.close().catch((): void => { console.error('关闭页面导航失败') })
     NotificationManager.stop()
-    this.foreground = false
     this.contentReady = false
     NotificationPermissionService.stop()
   }

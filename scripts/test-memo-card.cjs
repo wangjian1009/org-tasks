@@ -133,6 +133,7 @@ function extension() {
         if (failUpdate) { failUpdate = false; throw { code: 1 }; } updates.push({ id, data });
       } } },
     '@kit.ArkData': { preferences: { async removePreferencesFromCache() { calls.push('invalidate'); } } },
+    '../services/PrivacyConsentService': { PrivacyConsentService: { accepted: async () => true } },
     '../services/AppConfigService': { APP_CONFIG_PREFERENCES: 'config' },
     '../services/MemoCardService': { memoCardData: (tasks = [], tag = '', message = '暂无备忘') => ({
       memoCardTitle: tag || '全部备忘', memoCardItem1: tasks[0]?.heading.trim() || '', memoCardItem2: tasks[1]?.heading.trim() || '',

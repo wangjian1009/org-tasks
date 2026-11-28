@@ -1,12 +1,32 @@
 import { localizedText } from '../ui/LocalizedText'
 import { ShareExtensionAbility, UIExtensionContentSession, Want } from '@kit.AbilityKit'
 import { systemShare } from '@kit.ShareKit'
+import { PrivacyConsentService, privacyStorage } from '../services/PrivacyConsentService'
 import { captureTitle } from '../services/CaptureInput'
 
 interface ShareCaptureState { sharedTitle: string; sharedUrl: string; shareReady: boolean; shareError: string }
 
 export default class CaptureShareExtension extends ShareExtensionAbility {
   onSessionCreate(want: Want, session: UIExtensionContentSession): void {
+    this.openSession(want, session).catch((): void => { console.error('加载分享页面失败') })
+  }
+
+  private async openSession(want: Want, session: UIExtensionContentSession): Promise<void> {
+    if (await PrivacyConsentService.accepted(this.context)) this.openShare(want, session)
+    else {
+      try {
+        session.loadContent('pages/PrivacyConsent', privacyStorage((): void => {
+          this.openShare(want, session)
+        }, (): void => {
+          session.terminateSelf().catch((): void => { console.error('关闭分享窗口失败') })
+        }))
+      } catch (_) {
+        console.error('加载分享隐私提示失败')
+      }
+    }
+  }
+
+  private openShare(want: Want, session: UIExtensionContentSession): void {
     const storage = new LocalStorage({ sharedTitle: '', sharedUrl: '', shareReady: false, shareError: '' } as ShareCaptureState)
     try { session.loadContent('pages/ShareCapture', storage) }
     catch (error) { console.error('加载分享页面失败'); return }

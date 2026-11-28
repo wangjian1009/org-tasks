@@ -5243,6 +5243,38 @@
     {
       "name": "text_you_need_to_give_calendar_reading_and",
       "value": "\n\n需要授予日历读写权限。首次使用请打开系统日历完成初始化，并允许系统日历发送通知；我的待办自身的通知开关不能替代它。声音和响铃时长由系统日历控制。"
+    },
+    {
+      "name": "privacy_policy_title",
+      "value": "隐私政策"
+    },
+    {
+      "name": "privacy_consent_title",
+      "value": "使用前请阅读隐私政策"
+    },
+    {
+      "name": "privacy_consent_summary",
+      "value": "任务与备忘默认保存在设备上。您使用 WebDAV 同步、语音输入、提醒或地图分享等功能时，应用会按隐私政策处理相关信息。请先阅读完整政策，再选择是否同意。"
+    },
+    {
+      "name": "privacy_consent_agree",
+      "value": "同意并继续"
+    },
+    {
+      "name": "privacy_consent_decline",
+      "value": "不同意并退出"
+    },
+    {
+      "name": "privacy_policy_open_failed",
+      "value": "无法打开隐私政策，请重试。"
+    },
+    {
+      "name": "privacy_consent_save_failed",
+      "value": "无法保存同意记录，请重试。"
+    },
+    {
+      "name": "privacy_consent_required",
+      "value": "请先打开我的待办并阅读隐私政策。"
     }
   ]
 }

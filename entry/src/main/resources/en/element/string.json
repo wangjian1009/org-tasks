@@ -5243,6 +5243,38 @@
     {
       "name": "text_you_need_to_give_calendar_reading_and",
       "value": "You need to give calendar reading and writing permission. Open the system calendar for the first time and allow the system calendar to send a notification; the Org Tasks ' s own notification switch cannot replace it. Sound and ringing bells are controlled by the system calendar."
+    },
+    {
+      "name": "privacy_policy_title",
+      "value": "Privacy Policy"
+    },
+    {
+      "name": "privacy_consent_title",
+      "value": "Please read the Privacy Policy"
+    },
+    {
+      "name": "privacy_consent_summary",
+      "value": "Tasks and notes are stored on your device by default. When you use features such as WebDAV sync, voice input, reminders, or map sharing, the app handles the relevant information as described in the Privacy Policy. Read the full policy before choosing whether to agree."
+    },
+    {
+      "name": "privacy_consent_agree",
+      "value": "Agree and continue"
+    },
+    {
+      "name": "privacy_consent_decline",
+      "value": "Decline and exit"
+    },
+    {
+      "name": "privacy_policy_open_failed",
+      "value": "Could not open the Privacy Policy. Try again."
+    },
+    {
+      "name": "privacy_consent_save_failed",
+      "value": "Could not save your consent. Try again."
+    },
+    {
+      "name": "privacy_consent_required",
+      "value": "Open Org Tasks and review the Privacy Policy first."
     }
   ]
 }

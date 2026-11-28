@@ -162,6 +162,7 @@ test('主窗口与前台两个条件均满足才检查授权，后台及销毁�
   const starts = [], stops = [], loads = [];
   const Ability = load('entryability/EntryAbility', {
     '../services/NativeCoreService': { NativeCoreService: { start() {} } },
+    '../services/PrivacyConsentService': { PrivacyConsentService: { accepted: async () => true } },
     '@kit.AbilityKit': { UIAbility: class {} },
     '../services/LegacySyncScheduleService': { LegacySyncScheduleService: { async remove() {} } },
     '../services/BackgroundRepositorySyncService': { BackgroundRepositorySyncService: { async start() {} } },

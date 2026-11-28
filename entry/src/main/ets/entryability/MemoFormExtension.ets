@@ -3,6 +3,7 @@ import { Context, Want } from '@kit.AbilityKit'
 import { FormExtensionAbility, formBindingData, formInfo, formProvider } from '@kit.FormKit'
 import { preferences } from '@kit.ArkData'
 import { BusinessError } from '@kit.BasicServicesKit'
+import { PrivacyConsentService } from '../services/PrivacyConsentService'
 import { APP_CONFIG_PREFERENCES } from '../services/AppConfigService'
 import { MemoCardData, memoCardData, MemoCardService } from '../services/MemoCardService'
 
@@ -48,9 +49,13 @@ export default class MemoFormExtension extends FormExtensionAbility {
     let tag = ''
     let data: MemoCardData = memoCardData()
     try {
-      await preferences.removePreferencesFromCache(this.context, APP_CONFIG_PREFERENCES)
-      tag = await MemoCardService.loadTag(this.context as Context, formId)
-      data = (await MemoCardService.snapshot(this.context as Context, tag)).data
+      if (await PrivacyConsentService.accepted(this.context as Context, true)) {
+        await preferences.removePreferencesFromCache(this.context, APP_CONFIG_PREFERENCES)
+        tag = await MemoCardService.loadTag(this.context as Context, formId)
+        data = (await MemoCardService.snapshot(this.context as Context, tag)).data
+      } else {
+        data = memoCardData([], '', localizedText($r('app.string.privacy_consent_required')))
+      }
     } catch (error) {
       console.error('读取备忘卡片失败，错误码:', (error as BusinessError).code)
       data = memoCardData([], tag, localizedText($r('app.string.text_couldn_t_load_notes_tap_to_open')))
