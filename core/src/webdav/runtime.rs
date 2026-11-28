@@ -495,20 +495,15 @@ pub(crate) async fn put_remote(
         method: "PUT".into(),
         path: path.into(),
     });
-    let mut request = request(
-        client,
-        username,
-        password,
-        Method::PUT,
-        file_url(endpoint, path)?,
-    )
-    .header("Content-Type", "text/plain; charset=utf-8")
-    .body(source_bytes.to_vec());
-    request = match condition {
-        WebDavPutCondition::CreateOnly => request.header("If-None-Match", "*"),
-        WebDavPutCondition::Match(etag) => request.header("If-Match", etag),
+    let url = file_url(endpoint, path)?;
+    let (condition_header, condition_value) = match &condition {
+        WebDavPutCondition::CreateOnly => ("If-None-Match", "*"),
+        WebDavPutCondition::Match(etag) => ("If-Match", put_if_match(&url, etag)),
     };
-    let response = request
+    let response = request(client, username, password, Method::PUT, url)
+        .header(condition_header, condition_value)
+        .header("Content-Type", "text/plain; charset=utf-8")
+        .body(source_bytes.to_vec())
         .timeout(std::time::Duration::from_secs(30))
         .send()
         .await
@@ -540,6 +535,29 @@ pub(crate) async fn put_remote(
         .and_then(normalize_etag);
     RemoteFileVersion::new(etag, None, Some(source_bytes.len() as i64))
         .map_err(|_| WebDavError::Protocol("远端版本信息无效".into()))
+}
+
+fn put_if_match<'a>(url: &Url, etag: &'a str) -> &'a str {
+    // 坚果云的 PUT 用裸 ETag 比较 If-Match，带引号的同一版本会被拒绝。
+    if url.host_str() == Some("dav.jianguoyun.com")
+        && let Some(bare) = etag.strip_prefix('"').and_then(|tag| tag.strip_suffix('"'))
+        && normalize_etag(bare).as_deref() == Some(etag)
+    {
+        return bare;
+    }
+    etag
+}
+
+#[cfg(test)]
+#[test]
+fn nutstore_put_sends_bare_etag_for_safe_strong_versions() {
+    let nutstore = Url::parse("https://dav.jianguoyun.com/dav/a.org").unwrap();
+    let other = Url::parse("https://other.dav.jianguoyun.com/dav/a.org").unwrap();
+    assert_eq!(put_if_match(&nutstore, "\"version-1\""), "version-1");
+    assert_eq!(put_if_match(&other, "\"version-1\""), "\"version-1\"");
+    for etag in ["\"\"", "\"*\"", "\"a,b\"", "W/\"version-1\""] {
+        assert_eq!(put_if_match(&nutstore, etag), etag);
+    }
 }
 
 fn request(
