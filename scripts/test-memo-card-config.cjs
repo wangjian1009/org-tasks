@@ -111,6 +111,10 @@ test('卡片标题与记录身份保持对应，跳过空标题后不按原行�
 test('卡片身份保持完整字符串，缺失和不安全参数不能写入设置', async () => {
   const f = fixture();
   assert.equal(f.memoCardFormId({ parameters: { identity: '12345678901234567890' } }), '12345678901234567890');
+  assert.equal(f.memoCardFormId({ parameters: { formId: '12345678901234567890' } }), '12345678901234567890');
+  assert.equal(f.memoCardFormId({ parameters: { identity: '123', formId: '456' } }), '123');
+  assert.equal(f.memoCardFormId({ parameters: { formId: '../config' } }), '');
+  assert.equal(f.memoCardFormId({ parameters: { formId: 123 } }), '');
   assert.equal(f.memoCardFormId({ parameters: { identity: 123 } }), '');
   assert.equal(f.memoCardFormId({}), '');
   await assert.rejects(f.MemoCardService.saveTag({}, '../config', 'tag'), /无法识别/);

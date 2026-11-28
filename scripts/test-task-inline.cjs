@@ -284,6 +284,7 @@ test('展开标题保留原文草稿，点按后聚焦，保存失败仍保留�
   const raw = '测量尿酸 [[id:stable][并记录]]';
   let saved = false;
   const card = Object.assign(new module.exports.Card(), { value:()=>({heading:raw}),heading: raw, ownerKey: 'task', headingInput: false, linkEditor: {finish:async()=>true}, blockEditor: {finish:async()=>true},
+    headingSelection: { busy: false, reset() {} },
     checkFocus: { request: key => requests.push(key) }, saveText: async () => saved });
   await card.editHeading();
   assert.deepEqual(requests, ['inline_title_task']);
@@ -318,7 +319,8 @@ function finishFixture(textSaved = true, checkSaved = true) {
   let checkCalls = 0;
   global.Curve = { EaseInOut: 0 };
   const state = Object.assign(new module.exports.InlineFinish(), { ownerKey: 'task', expanded: true, message: '标题不能为空', newCheck: '', checkId: '',
-    pending: Promise.resolve(), cancelCheckDrag() {}, checkFocus: { cancel() {} }, headingController: { stopEditing() {} },
+    headingSelection: { busy: false }, pending: Promise.resolve(), cancelCheckDrag() {},
+    checkFocus: { cancel() {} }, headingController: { stopEditing() {} },
     getUIContext: () => ({ getFocusController: () => ({ clearFocus() {} }), animateTo(_, change) { change(); } }),
     saveText: async () => textSaved, saveCheck: async () => { checkCalls++; return checkSaved; } });
   return { state, released, checkCalls: () => checkCalls, finish: () => module.exports.InlineFinish.prototype.finish.call(state, true) };

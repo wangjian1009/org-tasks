@@ -68,8 +68,24 @@ test('批量提交失败保留选择和快照，提交期间重复动作与退�
 });
 test('混合批量恢复只保留失败项，成功后的新废纸篓版本用于再次恢复',async()=>{
   const f=fixture();await f.selection.start('A');f.selection.toggle('B');
-  f.dataSet.submitOperationGroup=async(group,allowed)=>{assert.equal(allowed(),true);f.writes.push(group);f.rows.delete('A');f.rows.set('B',task('B','NEXT','v2'));};
-  await f.selection.execute(f.context,'restore');assert.deepEqual(f.selection.selectedKeys,['B']);
+  let confirm;
+  const confirmed = new Promise(resolve => { confirm = resolve; });
+  f.dataSet.submitOperationGroup = async (group, allowed, waitForCompletion) => {
+    assert.equal(allowed(), true);
+    f.writes.push(group);
+    const committed = confirmed.then(() => {
+      f.rows.delete('A');
+      f.rows.set('B', task('B', 'NEXT', 'v2'));
+    });
+    if (waitForCompletion) await committed;
+  };
+  const restoring = f.selection.execute(f.context, 'restore');
+  await tick();
+  assert.equal(f.selection.busy, true);
+  assert.deepEqual(f.selection.selectedKeys, ['A', 'B']);
+  confirm();
+  await restoring;
+  assert.deepEqual(f.selection.selectedKeys, ['B']);
   assert.match(f.selection.message,/1 条记录原位置不可用/);assert.equal(f.selection.selecting,true);
   f.dataSet.submitOperationGroup=async(group,allowed)=>{assert.equal(allowed(),true);f.writes.push(group);f.rows.delete('B');};
   await f.selection.execute(f.context,'restore');assert.equal(f.writes[1].fileVersions[0].version,'v2');assert.equal(f.selection.selecting,false);

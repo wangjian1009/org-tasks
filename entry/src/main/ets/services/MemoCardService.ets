@@ -38,7 +38,8 @@ export function memoCardData(tasks: CoreTask[] = [], tag: string = '', message: 
 }
 
 export function memoCardFormId(want: Want): string {
-  const value = want.parameters?.[formInfo.FormParam.IDENTITY_KEY]
+  // 部分 HarmonyOS 桌面从卡片编辑菜单传入 formId。
+  const value = want.parameters?.[formInfo.FormParam.IDENTITY_KEY] ?? want.parameters?.formId
   return typeof value === 'string' && /^[0-9]{1,20}$/.test(value) && value !== '0' ? value : ''
 }
 

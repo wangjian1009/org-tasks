@@ -552,6 +552,19 @@ fn request(
         .basic_auth(username, Some(password))
 }
 
+fn listing_etag(value: String) -> Option<String> {
+    let (prefix, tag) = value.strip_prefix("W/").map_or(("", value.as_str()), |tag| ("W/", tag));
+    if let Some(quoted) = tag.strip_prefix('"').and_then(|tag| tag.strip_suffix('"')) {
+        return quoted.bytes().all(|byte| byte == b'!' || (b'#'..=b'~').contains(&byte) || byte >= 0x80)
+            .then_some(value);
+    }
+
+    // WsgiDAV 在 PROPFIND 中省略引号，传输响应和条件请求使用标准 ETag。
+    (!tag.is_empty() && tag != "*" &&
+        tag.bytes().all(|byte| byte == b'!' || (b'#'..=b'~').contains(&byte) && byte != b','))
+        .then(|| format!("{prefix}\"{tag}\""))
+}
+
 fn parse_multistatus(base_url: &str, source: &str) -> Result<Vec<WebDavRemoteFile>, WebDavError> {
     let base =
         Url::parse(base_url).map_err(|_| WebDavError::Protocol("WebDAV 地址格式无效".into()))?;
@@ -583,7 +596,7 @@ fn parse_multistatus(base_url: &str, source: &str) -> Result<Vec<WebDavRemoteFil
                     .to_owned();
                 match field.as_deref() {
                     Some(name) if tag(name, b"href") => href = Some(value),
-                    Some(name) if tag(name, b"getetag") => etag = Some(value),
+                    Some(name) if tag(name, b"getetag") => etag = listing_etag(value),
                     Some(name) if tag(name, b"getcontentlength") => size = value.parse().ok(),
                     _ => {}
                 }

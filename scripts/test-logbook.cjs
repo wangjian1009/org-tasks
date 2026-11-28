@@ -88,7 +88,7 @@ test('缺失或无效完成时间放在末尾，不借用创建时间，空快�
 const { taskEventLogs } = compile(fs.readFileSync('entry/src/main/ets/ui/TaskLogPresentation.ets', 'utf8'));
 const source = fs.readFileSync('entry/src/main/ets/components/editors/TaskEditor.ets', 'utf8');
 function readOnlyCard(instanceKey = 'event-A') {
-  const methods = ['aboutToAppear', 'value', 'moreItems', 'prepare', 'toggle', 'toggleFromCompact', 'collapseAnimated', 'finish', 'persist', 'saveText', 'saveCheck',
+  const methods = ['aboutToAppear', 'value', 'moreItems', 'prepare', 'toggle', 'expand', 'structureMenuItems', 'toggleFromCompact', 'collapseAnimated', 'finish', 'persist', 'saveText', 'saveCheck',
     'actionsAvailable', 'startMove', 'complete', 'changeCheck', 'editCheck', 'addCheck', 'startSchedule', 'repeats', 'tags', 'priorities', 'choosePriority', 'startCheckDrag', 'inputFocus'];
   const chunks = methods.map(name => {
     const result = source.match(new RegExp('  (?:private )?(?:async )?' + name + '\\([^\\n]*\\)(?::[^\\n{]+)? \\{[\\s\\S]*?\\n  \\}'));

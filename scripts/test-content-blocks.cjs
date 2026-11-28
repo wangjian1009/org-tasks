@@ -71,6 +71,9 @@ function blockFixture() {
     } },
     '../../ui/TaskInlineFocus': load('ui/TaskInlineFocus'),
     './TaskChecklistBlock': { ChecklistFocusFrame: class {} },
+    './DraftLinkAction': load('components/editors/DraftLinkAction', {}, source =>
+      source.slice(source.indexOf('interface DraftLinkRange'), source.indexOf('interface DraftLinkToolbarPosition')) +
+      source.slice(source.indexOf('export class DraftLinkSelection'), source.indexOf('@Component'))),
     '../../ui/Theme': { UiColor: { taskCard: 'card' } },
     '@kit.ArkUI': { display: { getDefaultDisplaySync: () => ({width:390}) } },
     '@kit.BasicServicesKit': { pasteboard: { MIMETYPE_TEXT_PLAIN:'text/plain', createData: (type,value) => ({type,value}),

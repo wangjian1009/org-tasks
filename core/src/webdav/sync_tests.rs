@@ -16,6 +16,7 @@ struct Dav {
     hierarchical: bool,
     invalid_listing: bool,
     omit_put_etag: bool,
+    unquoted_listing_etag: bool,
     get_etag: BTreeMap<String, String>,
     transform_put: BTreeMap<String, Vec<u8>>,
     pause: Option<(String, Arc<tokio::sync::Notify>, Arc<tokio::sync::Notify>)>,
@@ -48,6 +49,7 @@ async fn server(
         hierarchical: false,
         invalid_listing: false,
         omit_put_etag: false,
+        unquoted_listing_etag: false,
         get_etag: BTreeMap::new(),
         transform_put: BTreeMap::new(),
         pause: None,
@@ -122,7 +124,12 @@ async fn server(
                                     continue;
                                 }
                             }
-                            entries.push_str(&format!("<d:response><d:href>/org/{filename}</d:href><d:propstat><d:prop><d:getetag>{}</d:getetag><d:getcontentlength>{}</d:getcontentlength></d:prop></d:propstat></d:response>",file.etag,file.data.len()));
+                            let listed_etag = if dav.unquoted_listing_etag {
+                                file.etag.trim_matches('"')
+                            } else {
+                                file.etag.as_str()
+                            };
+                            entries.push_str(&format!("<d:response><d:href>/org/{filename}</d:href><d:propstat><d:prop><d:getetag>{}</d:getetag><d:getcontentlength>{}</d:getcontentlength></d:prop></d:propstat></d:response>",listed_etag,file.data.len()));
                         }
                         for directory in directories {
                             entries.push_str(&format!("<d:response><d:href>/org/{directory}</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>"));
@@ -2626,4 +2633,40 @@ async fn downloaded_content_uses_the_get_response_etag_and_rejects_strong_versio
         worker.abort();
         tokio::fs::remove_dir_all(root).await.unwrap();
     }
+}
+
+
+#[tokio::test]
+async fn wsgidav_unquoted_listing_etag_matches_quoted_transfer_version() {
+    let (mut repo, root) = repo().await;
+    let (policy, state, worker) = server(&[("a.org", b"* TODO Remote\n")]).await;
+    state.lock().unwrap().unquoted_listing_etag = true;
+
+    let initial = sync(&mut repo, &policy, 1).await;
+    assert_eq!(initial.result, Some(OrgRepoSyncResult::Succeeded));
+    assert_eq!(
+        tokio::fs::read(root.join("a.org")).await.unwrap(),
+        b"* TODO Remote\n"
+    );
+    assert_eq!(
+        baseline_index(&root).await["entries"]["a.org"]["version"]["etag"],
+        "\"v1\""
+    );
+
+    tokio::fs::write(root.join("a.org"), b"* TODO Updated\n")
+        .await
+        .unwrap();
+    let update = sync(&mut repo, &policy, 2).await;
+    assert_eq!(update.result, Some(OrgRepoSyncResult::Succeeded));
+    {
+        let dav = state.lock().unwrap();
+        assert_eq!(dav.files["a.org"].data, b"* TODO Updated\n");
+        for method in ["GET ", "PUT "] {
+            assert!(dav.requests.iter().any(|request| {
+                request.starts_with(method) && request.contains("if-match: \"v1\"")
+            }));
+        }
+    }
+    worker.abort();
+    tokio::fs::remove_dir_all(root).await.unwrap();
 }

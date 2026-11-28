@@ -42,9 +42,10 @@ export class TaskRecordOperations {
     group: CoreTaskOperationGroup, allowed: () => boolean): Promise<TaskRecordResult> {
     if (!allowed()) throw new Error(localizedText($r('app.string.text_operation_cancelled')))
     const keys = tasks.map(task => dataSet.taskKey(task.id))
-    if (group.operations.length > 0) await dataSet.submitOperationGroup(group, allowed)
-    // DataSet 已在本地覆盖层立即合并；提交由后台队列串行完成。
-    return { committed: true, retainedKeys: action === TaskOperation.Restore ? keys.filter(key => dataSet.getTask(key) !== undefined) : [] }
+    const restoring = action === TaskOperation.Restore
+    // 归位保留的记录以 Core 提交后的数据集为准。
+    if (group.operations.length > 0) await dataSet.submitOperationGroup(group, allowed, restoring)
+    return { committed: true, retainedKeys: restoring ? keys.filter(key => dataSet.getTask(key) !== undefined) : [] }
   }
 
   static retainedMessage(count: number): string { return localizedText($r('app.string.text_records_the_original_location_which_is_not'), String(count)) }
