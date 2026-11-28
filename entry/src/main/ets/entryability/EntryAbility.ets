@@ -15,7 +15,6 @@ import { BackgroundRepositorySyncService } from '../services/BackgroundRepositor
 import { RepositorySyncService, SyncStartPolicy, emptyRepositorySyncState } from '../services/RepositorySyncService'
 import { UiColor } from '../ui/Theme'
 import { DeviceBadgeService } from '../services/DeviceBadgeService'
-import { HttpApiService } from '../services/HttpApiService'
 import { NotificationPermissionService } from '../services/NotificationPermissionService'
 import { SystemRepositoryService } from '../services/SystemRepositoryService'
 import { AppLinkManager } from '../services/AppLinkService'
@@ -45,26 +44,17 @@ export default class EntryAbility extends UIAbility {
     if (!AppStorage.has('repositorySync')) AppStorage.setOrCreate('repositorySync', emptyRepositorySyncState())
     NotificationManager.start(this.context).catch((error: Error): void => { console.error(`初始化通知失败：${error.message}`) })
     await LegacySyncScheduleService.remove()
-    if (want.parameters?.httpApiEnabled === true) this.startHttpApi()
-  }
-
-  private startHttpApi(): void {
-    HttpApiService.start(this.context).catch((error: Error): void => {
-      console.error(`启动 HTTP 接口失败：${error.message}`)
-    })
   }
 
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam) {
-    if (want.parameters?.httpApiEnabled === true) this.startHttpApi()
-    else if (want.parameters?.httpApiEnabled === false) {
-      HttpApiService.stop().catch((): void => { console.error('停止 HTTP 接口失败') })
-    }
     if (!this.readDestination(want) || !this.mainStage) return
     this.loadMainPage(this.mainStage)
   }
 
+  protected destination(want: Want): PagePath | undefined { return entryNavigation(want) }
+
   private readDestination(want: Want): boolean {
-    const path = entryNavigation(want)
+    const path = this.destination(want)
     if (!path) return false
     this.hasDestination = true
     this.initialPath = path
@@ -92,7 +82,6 @@ export default class EntryAbility extends UIAbility {
   }
 
   async onWindowStageCreate(windowStage: window.WindowStage) {
-    HttpApiService.attachWindow(windowStage)
     try {
       const mainWindow = await windowStage.getMainWindow()
       await mainWindow.setWindowSystemBarProperties({
@@ -146,10 +135,8 @@ export default class EntryAbility extends UIAbility {
     AppLinkManager.shared.stop()
     DeviceBadgeService.close()
     AppDataManager.close().catch((): void => { console.error('关闭共享数据失败') })
-    HttpApiService.attachWindow(undefined)
     PageNavigator.shared.close().catch((): void => { console.error('关闭页面导航失败') })
     NotificationManager.stop()
-    HttpApiService.stop().catch((): void => { console.error('停止 HTTP 接口失败') })
     this.foreground = false
     this.contentReady = false
     NotificationPermissionService.stop()

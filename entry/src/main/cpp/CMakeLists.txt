@@ -19,7 +19,14 @@ endif()
 string(TOUPPER "${RUST_TARGET}" RUST_TARGET_ENV)
 string(REPLACE "-" "_" RUST_TARGET_ENV "${RUST_TARGET_ENV}")
 string(REPLACE "-" "_" RUST_TARGET_ENV_LOWER "${RUST_TARGET}")
-set(RUST_STATIC_LIBRARY "${RUST_WORKSPACE_ROOT}/target/${RUST_TARGET}/release/liborg_tasks_harmony.a")
+option(ORG_TASKS_LOKI_PRIVATE "编译私用调试接口" OFF)
+set(RUST_TARGET_DIR "${RUST_WORKSPACE_ROOT}/target")
+set(RUST_FEATURES --no-default-features)
+if(ORG_TASKS_LOKI_PRIVATE)
+  set(RUST_TARGET_DIR "${RUST_WORKSPACE_ROOT}/target/loki-private")
+  list(APPEND RUST_FEATURES --features loki-private)
+endif()
+set(RUST_STATIC_LIBRARY "${RUST_TARGET_DIR}/${RUST_TARGET}/release/liborg_tasks_harmony.a")
 
 # Rust 源码、清单和构建脚本的依赖由 Cargo 跟踪，避免文件增删触发 CMake 重新配置。
 # 每次原生构建都检查 Cargo 增量状态；静态库未变化时不重新链接 bridge。
@@ -31,11 +38,15 @@ add_custom_target(org_tasks_rust_core
     "CFLAGS_${RUST_TARGET_ENV_LOWER}=--sysroot=${RUST_SYSROOT}"
     "AR_${RUST_TARGET_ENV_LOWER}=${RUST_AR}"
     "RANLIB_${RUST_TARGET_ENV_LOWER}=${RUST_RANLIB}"
-    ${CARGO_EXECUTABLE} build --manifest-path "${RUST_MANIFEST}" --package org-tasks-harmony --target ${RUST_TARGET} --release
+    ${CARGO_EXECUTABLE} build --manifest-path "${RUST_MANIFEST}" --package org-tasks-harmony
+      --target-dir "${RUST_TARGET_DIR}" --target ${RUST_TARGET} --release ${RUST_FEATURES}
   WORKING_DIRECTORY "${RUST_WORKSPACE_ROOT}"
   COMMENT "编译 Rust Harmony 核心静态库"
   VERBATIM)
 
 add_library(org_tasks_harmony SHARED napi_init.cpp)
+if(ORG_TASKS_LOKI_PRIVATE)
+  target_compile_definitions(org_tasks_harmony PRIVATE ORG_TASKS_LOKI_PRIVATE)
+endif()
 add_dependencies(org_tasks_harmony org_tasks_rust_core)
 target_link_libraries(org_tasks_harmony PRIVATE "${RUST_STATIC_LIBRARY}" "${RUST_TIME_SERVICE_LIB}" libace_napi.z.so dl m)

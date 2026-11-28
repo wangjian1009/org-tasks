@@ -5,11 +5,11 @@
 
 * 范围与生命周期
 
-本接口用于在 APP 运行时，从外部查询、修改当前数据并观察真实界面的数据驱动行为。服务与 UI 共享同一个 Workspace，不新建仓库上下文，不作为独立进程运行。Core 管理监听与通用路径注册，Harmony 在服务启动后注册导航与仓库配置处理器。已有 HTTP Web App 宿主保持自身职责。
+本接口随 Private 变体构建，用于在 APP 运行时从外部查询、修改当前数据并观察真实界面的数据驱动行为。Harmony 的 ~loki-private~ 启用 Core 的 ~embedded-http~ 。Public 变体移除监听、宿主路径和调试首屏入口。服务与 UI 共享同一个 Workspace，不新建仓库上下文，不作为独立进程运行。Core 管理监听与通用路径注册，Harmony 在服务启动后注册导航与仓库配置处理器。已有 HTTP Web App 宿主保持自身职责。
 
 ~OrgWorkspace::start_http_server(OrgWorkspace, SocketAddr)~ 返回持有监听资源的 ~EmbeddedHttpServer~ ，通过 ~address()~ 取得实际监听地址； ~OrgWorkspace::stop_http_server(&mut EmbeddedHttpServer)~ 停止接收请求并等待在途请求完成。丢弃句柄也会发出停止信号。仅允许回环地址，端口 0 表示由系统分配端口。
 
-Core 不读取宿主启动参数、不决定自动启动。Harmony APP 只在 ~Want.parameters.httpApiEnabled === true~ 时调用当前 Workspace 启动接口，固定监听 ~127.0.0.1:8787~ 。普通点击图标启动不提供服务；不增加设置入口或持久化开关。进程退出后服务自然结束，下次普通启动不会恢复。
+Core 不读取宿主启动参数、不决定自动启动。Private 入口只在 ~Want.parameters.httpApiEnabled === true~ 时调用当前 Workspace 启动接口，固定监听 ~127.0.0.1:8787~ 。普通点击图标启动不提供服务；不增加设置入口或持久化开关。进程退出后服务自然结束，下次普通启动不会恢复。
 
 显式测试启动可同时提供 ~Want.parameters.httpApiPage~ ，直接将指定页面作为首屏加载；该字段仅在 ~httpApiEnabled === true~ 时生效，不持久化。允许的值为 ~pages/Inbox~ 、 ~pages/Today~ 、 ~pages/Planned~ 、 ~pages/Waiting~ 、 ~pages/Anytime~ 、 ~pages/Someday~ 、 ~pages/Memo~ 、 ~pages/Logbook~ 、 ~pages/Trash~ 与 ~pages/Files~ 。普通启动忽略该字段，未知页面不改变默认入口；备忘卡片与分享的既有路径契约保持。启动路径在任何异步初始化之前解析，窗口直接加载末级页面，不依赖仓库初始化是否完成。
 
@@ -23,7 +23,7 @@ Core 不读取宿主启动参数、不决定自动启动。Harmony APP 只在 ~W
 
 * 使用示例
 
-以下示例连接专用模拟器，并将宿主 ~127.0.0.1:18787~ 转发到 APP 的 ~127.0.0.1:8787~ 。 ~hdc~ 使用 DevEco Studio SDK 自带版本；切换设备时修改 ~TEST_DEVICE~ ，其值从设备列表取得。先安装包含导航接口的应用，再执行以下命令：
+以下示例连接专用模拟器，并将宿主 ~127.0.0.1:18787~ 转发到 APP 的 ~127.0.0.1:8787~ 。 ~hdc~ 使用 DevEco Studio SDK 自带版本；切换设备时修改 ~TEST_DEVICE~ ，其值从设备列表取得。先安装 Private 变体，再执行以下命令：
 
 #+begin_src sh
 HDC_BIN=/Applications/DevEco-Studio.app/Contents/sdk/default/openharmony/toolchains/hdc

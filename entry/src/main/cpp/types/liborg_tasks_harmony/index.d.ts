@@ -370,10 +370,6 @@ export interface NotificationDelta { type: 'changed'; fromRevision: number; revi
 export type NotificationUpdate = NotificationSnapshot | NotificationDelta;
 export type NotificationUpdateMonitor = (event: NotificationUpdate) => void;
 
-export interface HttpServerInfo { readonly address: string; }
-export interface HttpUiRequest { path: string; method: string; body: string; }
-export interface HttpUiResponse { status: number; body: string; }
-export type HttpUiHandler = (request: HttpUiRequest, respond: (response: HttpUiResponse) => void) => void;
 export type RemoteChangeState = 'unchanged' | 'changed' | 'unknown';
 export interface RepoRemoteChange { repoId: string; state: RemoteChangeState | null; error: CoreError | null; }
 export interface RepoSyncResult { repoId: string; record: SyncRecord | null; error: CoreError | null; }
@@ -382,9 +378,6 @@ export class Workspace {
   removeSyncPolicy(repoId: string): Promise<void>;
   checkRemoteChanges(): Promise<RepoRemoteChange[]>;
   syncRepos(repoIds: string[], triggerReason: SyncTriggerReason, trashFile?: OrgFileRef): Promise<RepoSyncResult[]>;
-  startHttpServer(port?: number, handler?: HttpUiHandler): Promise<HttpServerInfo>;
-  stopHttpServer(): Promise<void>;
-  httpServerStatus(): Promise<HttpServerInfo | null>;
   constructor();
   getSettings(): Promise<CoreSettings>;
   setSettings(settings: CoreSettings): Promise<void>;

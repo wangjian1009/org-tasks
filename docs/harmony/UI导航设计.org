@@ -97,7 +97,7 @@ Column() {
 | 04 日程分组 | 当前不提供独立入口 | 未接入导航的旧日程页面及路由已删除；今天与计划继续由顶部任务入口提供。 |
 | 04 批量与滑动菜单 | ~TaskSwipeActions~ | 收件箱左滑提供移动、取消、某天、备忘、项目、删除和固定末尾的多选；批量菜单独立提供移动、取消、某天、备忘、合并与删除；日志簿左滑提供删除与多选，批量仅支持删除。 |
 | 05 设置分组 | ~Settings.ets~ 、 ~SettingsGroup~ 与 ~SettingsRow~ | 首页分为数据与同步、任务与笔记、应用程序，展示入口和当前值。存储库管理、文件入口与状态分类分别进入二级页并提供返回。默认 TODO 流程编辑入口已移除；文件展示方式使用设置行旁的勾选浮层，选择后保存；状态增删后保存，文件入口点选后确认。通知与角标保留授权状态和系统入口。 |
-| 应用关联设置 | ~Settings.ets~ 与 ~AppLinkManager~ | 任务与笔记分组进入“应用关联”。列表合并已保存的关联与任务中能匹配已配置目录项的应用链接，按链接名称去重，从标题栏下方顶端排列，行标题与选择面板只显示链接名称。未绑定行使用与应用图标等宽的占位图标。点行打开“选择应用”底部面板，点选后立即绑定或更换。已绑定行和候选项优先显示系统图标。读取不到时使用可用的 Debug 随包图标，资源缺失或加载失败时使用自有通用图标。目标未安装时显示“未安装”，可用面板底部的次级文字按钮解除绑定。启动参数由内置目录统一提供。空列表在内容区居中显示“还没有应用关联”。任务的应用链接未绑定或目标无法打开时，提示中的“前往设置”直达本页。 |
+| 应用关联设置 | ~Settings.ets~ 与 ~AppLinkManager~ | 任务与笔记分组进入“应用关联”。列表合并已保存的关联与任务中能匹配已配置目录项的应用链接，按链接名称去重，从标题栏下方顶端排列，行标题与选择面板只显示链接名称。未绑定行使用与应用图标等宽的占位图标。点行打开“选择应用”底部面板，点选后立即绑定或更换。已绑定行和候选项优先显示系统图标。读取不到时使用可用的 Private 随包图标，资源缺失或加载失败时使用自有通用图标。目标未安装时显示“未安装”，可用面板底部的次级文字按钮解除绑定。启动参数由内置目录统一提供。空列表在内容区居中显示“还没有应用关联”。任务的应用链接未绑定或目标无法打开时，提示中的“前往设置”直达本页。 |
 | 06 WebDAV 表单 | ~RepositorySettings.ets~ | 基本信息、文件位置、同步方式分别归组；同步方式为“不同步”或“WebDAV”，仅选择 WebDAV 后展示连接、测试与同步过滤目录。已有配置标题为“仓库”，修改后显示底部“确定”，右上角提供“重置”。新建标题为“添加仓库”，通过底部“新建仓库”提交。返回放弃草稿。目录通过底部面板选择，连接测试独立执行，切换方式或修改连接草稿清除旧结果，测试期间禁止重复操作与返回。 |
 | 存储库文件同步 | ~RepositorySyncView~ 、 ~RepositorySyncService~ 与 ~RepositorySyncBanner~ | 今天、收件箱、计划、随时、某天、备忘、日志簿和存储库均可下拉执行文件同步；统一控件显示标题下方 2vp 进度线，失败仅提示一次。数据更新由 Core 通知驱动，不请求日历权限或写入日历。 |
 | 同步冲突处理 | ~CoreNotificationsView~ 、 ~SyncLog.ets~ 、 ~SyncLogDetails~ 与 ~ConflictFile.ets~ | 每个冲突文件独立一条通知；与普通仓库冲突文件行统一按配置仓库 ID 和原文件路径进入逐点解决页；项目文件行进入项目阅读。全部冲突卡片嵌入正文，操作位于各卡内部；底部左右操作仅定位卡片。交互方案见 [[file:冲突解决界面设计.org][冲突解决界面改进设计]]。 |
@@ -628,7 +628,7 @@ Things 的时刻表示提醒，截止日期没有提醒时刻；本应用的“�
 
 地址搜索时，高德地图不支持通过当前地址搜索接口打开，图标和名称使用灰度与 0.5 透明度置灰，能力说明固定为“暂不支持地址搜索”，该行不显示进入箭头。点击置灰行只显示轻提示“高德地图暂不支持地址搜索，请选择花瓣地图。”，不关闭底部面板、不拉起高德；花瓣地图保持可选。坐标链接中两项图标、名称和进入箭头均以正常样式展示。
 
-地图选择菜单和位置分享卡片在 Debug 中使用随包地图图标。Release 构建排除第三方图标，资源缺失或加载失败时显示自有通用地图图标。高德地图使用其 [[https://apps.apple.com/cn/app/id461703208][官方商店页面]] 提供的图标，花瓣地图从 [[https://consumer.huawei.com/en/mobileservices/petalmaps/][官网]] 的 [[https://consumer.huawei.com/dam/content/dam/huawei-cbg-site/common/mkt/mobileservices/petalmaps/img/img-0113/petalmapsicon.svg][图标素材]] 提取内嵌 PNG；两者统一缩放为 256×256 PNG，分别维护于 ~entry/src/main/resources/rawfile/app-links/icons/third_party_map_app_amap.png~ 与 ~entry/src/main/resources/rawfile/app-links/icons/third_party_map_app_petal.png~ 。图标仅用于识别对应地图应用。
+地图选择菜单和位置分享卡片在 Private 构建中使用随包地图图标。Public 构建使用自有通用地图图标，Private 中资源缺失或加载失败时也使用该通用图标。高德地图使用其 [[https://apps.apple.com/cn/app/id461703208][官方商店页面]] 提供的图标，花瓣地图从 [[https://consumer.huawei.com/en/mobileservices/petalmaps/][官网]] 的 [[https://consumer.huawei.com/dam/content/dam/huawei-cbg-site/common/mkt/mobileservices/petalmaps/img/img-0113/petalmapsicon.svg][图标素材]] 提取内嵌 PNG；两者统一缩放为 256×256 PNG，分别维护于 ~entry/src/private/resources/rawfile/app-links/icons/third_party_map_app_amap.png~ 与 ~entry/src/private/resources/rawfile/app-links/icons/third_party_map_app_petal.png~ 。图标仅用于识别对应地图应用。
 
 交互状态与布局见 [[file:../../design/previews/23 Harmony 地图应用选择.png][地图应用选择预览]] ，对应“23 Harmony 地图应用选择”画板；标题链接画板中的地址入口保持同一菜单组件。
 

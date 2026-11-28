@@ -1,11 +1,12 @@
+import { HttpUiRequest, HttpUiResponse } from './HttpWorkspace'
 import { UIContext } from '@kit.ArkUI'
-import { AppConfig } from '../models/OrgTask'
-import { AppConfigService } from './AppConfigService'
-import { CoreHttpUiRequest, CoreHttpUiResponse, CoreWorkspace, CoreTask, NativeCoreService, fileResult } from './NativeCoreService'
-import { PageNavigator } from './PageNavigator'
-import { PagePath, PageRoute, PageParameters } from './PagePath'
-import { MemoNavigation } from './MemoNavigation'
-import { TaskInlineSession } from './TaskInlineService'
+import { AppConfig } from '../../../main/ets/models/OrgTask'
+import { AppConfigService } from '../../../main/ets/services/AppConfigService'
+import { CoreWorkspace, CoreTask, NativeCoreService, fileResult } from '../../../main/ets/services/NativeCoreService'
+import { PageNavigator } from '../../../main/ets/services/PageNavigator'
+import { PagePath, PageRoute, PageParameters } from '../../../main/ets/services/PagePath'
+import { MemoNavigation } from '../../../main/ets/services/MemoNavigation'
+import { TaskInlineSession } from '../../../main/ets/services/TaskInlineService'
 
 interface NavigationState { pages: PageRoute[] }
 interface NavigationErrorBody { error: NavigationErrorDetail }
@@ -21,7 +22,7 @@ const SECTIONS: string[] = ['', '废纸篓', '存储库', '文件入口', '任�
 // 只处理导航协议与页面身份；数据读取沿用当前 Workspace，页面语义留在 Harmony。
 export class HttpNavigationService {
   private static busy: boolean = false
-  static async handle(context: UIContext, request: CoreHttpUiRequest, active: () => boolean): Promise<CoreHttpUiResponse> {
+  static async handle(context: UIContext, request: HttpUiRequest, active: () => boolean): Promise<HttpUiResponse> {
     const navigator = PageNavigator.shared
     let ownsRequest = false
     try {
@@ -53,7 +54,7 @@ export class HttpNavigationService {
     } finally { if (ownsRequest) HttpNavigationService.busy = false }
   }
 
-  private static snapshot(): CoreHttpUiResponse {
+  private static snapshot(): HttpUiResponse {
     const state: NavigationState = { pages: PageNavigator.shared.path.pages }
     return { status: 200, body: JSON.stringify(state) }
   }

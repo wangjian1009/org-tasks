@@ -51,11 +51,13 @@ extern "C" char* org_tasks_harmony_repo_history_detail(uint64_t workspace_handle
 extern "C" char* org_tasks_harmony_repo_full_path(uint64_t handle, const char* root);
 extern "C" char* org_tasks_harmony_repo_id(uint64_t workspace_handle, const char* root_directory);
 extern "C" char* org_tasks_harmony_workspace_query(uint64_t handle, const char* query_json);
+#ifdef ORG_TASKS_LOKI_PRIVATE
 extern "C" char* org_tasks_harmony_workspace_start_http_server(uint64_t handle, uint16_t port, uint64_t monitor);
 extern "C" void org_tasks_harmony_http_ui_respond(uint64_t id, const char* response);
 extern "C" void org_tasks_harmony_http_monitor_release(uint64_t monitor);
 extern "C" char* org_tasks_harmony_workspace_stop_http_server(uint64_t handle);
 extern "C" char* org_tasks_harmony_workspace_http_server_status(uint64_t handle);
+#endif
 extern "C" char* org_tasks_harmony_workspace_refile_targets(uint64_t handle, const char* query_json);
 extern "C" char* org_tasks_harmony_preview_operation(uint64_t handle, const char* request);
 extern "C" void org_tasks_harmony_preview_release(uint64_t handle, const char* id);
@@ -134,9 +136,11 @@ struct WorkspaceStringWork {
     bool watch_external_files = false;
     bool subscribe_query = false;
     bool query_status = false;
+#ifdef ORG_TASKS_LOKI_PRIVATE
     uint32_t http_action = 0;
     uint16_t http_port = 8787;
     uint64_t http_monitor = 0;
+#endif
     uint64_t query_id = 0;
     std::vector<struct DataChangeWatch*> query_watches;
     std::vector<uint64_t> query_monitors;
@@ -146,7 +150,9 @@ struct WorkspaceStringWork {
     uint64_t subscription_generation = 0;
     ~WorkspaceStringWork() {
         if (sync_monitor != 0) org_tasks_harmony_webdav_sync_monitor_release(sync_monitor);
+#ifdef ORG_TASKS_LOKI_PRIVATE
         if (http_monitor != 0) org_tasks_harmony_http_monitor_release(http_monitor);
+#endif
         for (uint64_t monitor : query_monitors) org_tasks_harmony_data_change_monitor_release(monitor);
         if (monitor_handle != 0) {
             if (watch_data_changes || watch_external_files || subscribe_query) org_tasks_harmony_data_change_monitor_release(monitor_handle);
@@ -792,6 +798,7 @@ extern "C" void org_tasks_harmony_notification_monitor_release(uint64_t handle)
     if (watch != nullptr) napi_release_threadsafe_function(watch->function, napi_tsfn_release);
 }
 
+#ifdef ORG_TASKS_LOKI_PRIVATE
 // 每个请求的响应函数只持有请求 ID；Rust 在停止或超时后忽略迟到响应。
 struct HttpUiCall { uint64_t id; std::string request; };
 void FinalizeHttpUiCall(napi_env, void* data, void*) { delete static_cast<uint64_t*>(data); }
@@ -841,6 +848,7 @@ extern "C" void org_tasks_harmony_http_monitor_release(uint64_t monitor)
     napi_release_threadsafe_function(watch->function, napi_tsfn_release);
 }
 
+#endif
 struct DataChangeWatch {
     napi_threadsafe_function function = nullptr;
     napi_ref callback = nullptr;
@@ -997,10 +1005,12 @@ void ExecuteWorkspaceString(napi_env, void* data)
         work->response = TakeRustString(org_tasks_harmony_workspace_sync_operation(work->handle, work->expression.c_str(), monitor));
     } else if (!work->preview_action.empty()) {
         work->response = TakeRustString(org_tasks_harmony_preview_operation(work->handle, work->expression.c_str()));
+#ifdef ORG_TASKS_LOKI_PRIVATE
     } else if (work->http_action != 0) {
         const uint64_t monitor = work->http_monitor; work->http_monitor = 0;
         work->response = TakeRustString(work->http_action == 1 ? org_tasks_harmony_workspace_start_http_server(work->handle, work->http_port, monitor) :
             work->http_action == 2 ? org_tasks_harmony_workspace_stop_http_server(work->handle) : org_tasks_harmony_workspace_http_server_status(work->handle));
+#endif
     } else if (work->subscribe_query) {
         auto monitors = std::move(work->query_monitors);
         work->query_ids.resize(monitors.size(), 0);
@@ -1137,9 +1147,11 @@ void CompleteWorkspaceString(napi_env env, napi_status status, void* data)
                 work->query_ids.clear();
                 napi_resolve_deferred(env, work->deferred, result);
             }
+#ifdef ORG_TASKS_LOKI_PRIVATE
         } else if (work->http_action != 0) {
             if (work->http_action == 2) napi_get_undefined(env, &result);
             napi_resolve_deferred(env, work->deferred, result);
+#endif
         } else if (work->sync_operation) {
             if (work->sync_returns_void) napi_get_undefined(env, &result);
             napi_resolve_deferred(env, work->deferred, result);
@@ -1593,6 +1605,7 @@ napi_value WorkspaceSyncOperation(napi_env env, napi_callback_info info)
     return QueueWorkspaceString(env, work, "OrgTasksWorkspaceSync", self);
 }
 
+#ifdef ORG_TASKS_LOKI_PRIVATE
 napi_value WorkspaceHttpServer(napi_env env, napi_callback_info info)
 {
     size_t argc = 2; napi_value args[2], self; void* action = nullptr; WorkspaceWrap* workspace = nullptr;
@@ -1625,6 +1638,7 @@ napi_value WorkspaceHttpServer(napi_env env, napi_callback_info info)
     return QueueWorkspaceString(env, work, "OrgTasksWorkspaceHttp", self);
 }
 
+#endif
 // includeFiles / excludeFiles 随完整查询对象交给工作线程；范围计算与先包含再排除由 Core 完成。
 napi_value WorkspaceQuery(napi_env env, napi_callback_info info)
 {
@@ -2584,9 +2598,11 @@ static napi_value Init(napi_env env, napi_value exports)
         {"executeTaskOperations", nullptr, WorkspaceExecuteTaskOperations, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"taskMergeOperations", nullptr, WorkspaceTaskMergeOperations, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"taskStructureOperations", nullptr, WorkspaceTaskStructureOperations, nullptr, nullptr, nullptr, napi_default, nullptr},
+#ifdef ORG_TASKS_LOKI_PRIVATE
         {"startHttpServer", nullptr, WorkspaceHttpServer, nullptr, nullptr, nullptr, napi_default, reinterpret_cast<void*>(1)},
         {"stopHttpServer", nullptr, WorkspaceHttpServer, nullptr, nullptr, nullptr, napi_default, reinterpret_cast<void*>(2)},
         {"httpServerStatus", nullptr, WorkspaceHttpServer, nullptr, nullptr, nullptr, napi_default, reinterpret_cast<void*>(3)},
+#endif
         {"query", nullptr, WorkspaceQuery, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"subscribeQuery", nullptr, WorkspaceSubscribeQuery, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"querySubscriptionStatus", nullptr, WorkspaceQuerySubscriptionStatus, nullptr, nullptr, nullptr, napi_default, nullptr},

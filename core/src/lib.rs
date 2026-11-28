@@ -36,6 +36,7 @@ mod merge;
 mod shared_file_manager;
 pub mod model;
 pub mod query;
+#[cfg(feature = "embedded-http")]
 pub mod http_server;
 pub mod query_subscription;
 pub use query_subscription::{QuerySubscription, QuerySubscriptionRequest, QuerySubscriptionStart, QuerySubscriptionStatus};

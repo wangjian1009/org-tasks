@@ -33,7 +33,7 @@ Org Tasks 是用于展示和操作 org-mode 任务的 HarmonyOS NEXT 应用。�
 |-
 | ~org_tasks_core::merge~ | 单文件原文三方合并的同步纯函数；私有解析入口供仓库同步复用，不读网络、目录或历史。 |
 | ~core::workspace~ | ~OrgWorkspace~ 的定义与统一组合入口，负责查询订阅的注册、一次启动查询和取消。 |
-| ~core::http_server~ | APP 进程内的查询与批量修改 REST 适配；由 Workspace 提供启停，启动策略属于 APP，不新增独立宿主。 |
+| ~core::http_server~ | 通过 ~embedded-http~ 特性提供应用进程内的查询与批量修改 REST 适配。启停由 Workspace 提供，启动策略由 Private 应用入口负责。 |
 | ~core::query_subscription~ | 独立的查询成员维护与事件过滤模块，只保留 ID、文件版本与数值摘要；不引用 Workspace，model 与 editor 不引用它。 |
 | ~core::model~ | 本地 ~OrgRepo~ 目录扫描、Org 文件解析、保真编辑、任务查询与同步记录数据维护。 |
 | ~core::shared_file_manager~ | 单次查询的文件内容读取服务，process 独占缓存并合并同路径在途读取，查询完成释放。 |
@@ -145,9 +145,13 @@ Harmony 配置 ID 与 Core 仓库 ID 当前是不同身份，必须按 [[file:ha
 
 页面直接向 ~NotificationManager~ 注册，接收初始快照及后续通知增删改。通知及仓库展示上下文按内容比较，结果相同不发布；过期请求不能覆盖新结果，失败保留最近成功快照。任务仍由页面 DataSetManager 处理增量确认，通知刷新不驱动今天页任务重查。详细生命周期见 [[file:harmony/页面数据集设计.org][页面数据集设计]]。
 
+* Harmony 构建变体
+
+Private 用于开发和自用，由 ~make build~ 默认构建，并用于常规安装和部署。Private 从专属资源目录打包应用关联与地图的外部图标，由专属 Ability 接入调试功能。 ~make release~ 固定构建对外发布的 Public 变体，Hvigor product 名为 ~default~ 。Public 使用共有资源与入口。两个变体的 HAP 输出目录独立。
+
 * APP 临时 HTTP 接口
 
-APP 的测试启动参数可以临时启用 Core 的 HTTP 适配，与界面共享活动 Workspace。普通点击图标不启动服务，也不保存开关。Core 提供查询、批量修改和通用宿主路径注册。Harmony 在同一测试监听注册导航和仓库配置路由，通过 N-API 通道调用应用的导航与配置服务。宿主处理器在 UI 线程执行，等待 HTTP 响应时只保留 Workspace 命令句柄。生命周期和 REST 定义见 [[file:core/APP内嵌HTTP接口.org][APP 内嵌 HTTP 接口]]。
+Private 变体在构建时启用 Harmony 的 ~loki-private~ 和 Core 的 ~embedded-http~ 。Private 的测试启动参数可以临时启用 Core 的 HTTP 适配，与界面共享活动 Workspace。普通点击图标保持服务关闭，会话状态随进程销毁。Core 提供查询、批量修改和通用宿主路径注册。Harmony 在同一测试监听注册导航和仓库配置路由，通过 N-API 通道调用应用的导航与配置服务。宿主处理器在 UI 线程执行，等待 HTTP 响应时只保留 Workspace 命令句柄。生命周期和 REST 定义见 [[file:core/APP内嵌HTTP接口.org][APP 内嵌 HTTP 接口]]。
 
 * 外部文件变化与通知刷新
 

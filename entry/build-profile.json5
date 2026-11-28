@@ -5,40 +5,46 @@
       "path": "./src/main/cpp/CMakeLists.txt",
       "abiFilters": [
         "arm64-v8a"
-      ],
-      "arguments": "",
-      "cppFlags": ""
-    }
-  },
-  "buildOptionSet": [
-    {
-      "name": "releaseResources",
-      "resOptions": {
-        "ignoreResourcePattern": [
-          "**/third_party_*.png"
-        ]
-      }
-    }
-  ],
-  "buildModeBinder": [
-    {
-      "buildModeName": "release",
-      "mappings": [
-        {
-          "targetName": "default",
-          "buildOptionName": "releaseResources"
-        }
       ]
     }
-  ],
+  },
   "targets": [
     {
       "name": "default",
       "runtimeOS": "HarmonyOS"
     },
     {
+      "name": "private",
+      "runtimeOS": "HarmonyOS",
+      "source": {
+        "sourceRoots": [
+          "./src/private"
+        ]
+      },
+      "resource": {
+        "directories": [
+          "./src/main/resources",
+          "./src/private/resources"
+        ]
+      },
+      "config": {
+        "buildOption": {
+          "externalNativeOptions": {
+            "arguments": "-DORG_TASKS_LOKI_PRIVATE=ON"
+          }
+        }
+      }
+    },
+    {
       "name": "ohosTest",
-      "runtimeOS": "HarmonyOS"
+      "runtimeOS": "HarmonyOS",
+      "config": {
+        "buildOption": {
+          "externalNativeOptions": {
+            "arguments": "-DORG_TASKS_LOKI_PRIVATE=ON"
+          }
+        }
+      }
     }
   ]
 }

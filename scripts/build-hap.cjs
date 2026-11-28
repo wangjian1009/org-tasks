@@ -5,9 +5,10 @@ const crypto = require('node:crypto');
 const { spawnSync, spawn } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
-const mode = process.argv[2];
-const deveco = process.argv[3];
-const target = process.argv[4] || 'default';
+const [product, mode, deveco, testTarget] = process.argv.slice(2);
+// Hvigor 要求保留名为 default 的 product，对应 Public 发布。
+const hvigorProduct = product === 'public' ? 'default' : product;
+const target = testTarget ?? (product === 'private' ? 'private' : 'default');
 const template = path.join(root, 'build-profile.json5.example');
 const buildProfile = path.join(root, 'build-profile.json5');
 const local = path.join(root, '.signing');
@@ -31,10 +32,12 @@ function cleanup() {
 }
 
 async function main() {
-  if (!['debug', 'release'].includes(mode) || !deveco || !['default', 'ohosTest'].includes(target)) {
-    throw new Error('通过 make build 或 make release 执行构建。');
+  if (!['public', 'private'].includes(product) || !['debug', 'release'].includes(mode) || !deveco ||
+      (testTarget !== undefined && (testTarget !== 'ohosTest' || product !== 'private' || mode !== 'debug'))) {
+    throw new Error('通过 make build、make build-test 或 make release 执行构建。');
   }
   const config = JSON.parse(fs.readFileSync(template, 'utf8'));
+  const selectedProduct = config.app.products.find(item => item.name === hvigorProduct);
   const material = config.app.signingConfigs[0].material;
   const certificate = path.join(root, material.certpath);
   const profile = path.join(root, material.profile);
@@ -82,7 +85,7 @@ async function main() {
   const hvigor = path.join(deveco, 'tools/hvigor/bin/hvigorw');
   // 两个任务均依赖 PackageHap；保留打包检查和符号收集，签名由下方独立完成。
   const parameters = [`${target}@PackingCheck`, `${target}@CollectDebugSymbol`,
-    '--mode', 'module', '-p', `module=entry@${target}`, '-p', 'product=default', '-p', `buildMode=${mode}`];
+    '--mode', 'module', '-p', `module=entry@${target}`, '-p', `product=${hvigorProduct}`, '-p', `buildMode=${mode}`];
   if (mode === 'debug') parameters.push('-p', 'debuggable=true');
   parameters.push('--no-daemon');
   const status = await new Promise((resolve, reject) => {
@@ -98,12 +101,12 @@ async function main() {
   const java = path.join(deveco, 'jbr/Contents/Home/bin');
   const source = path.join(__dirname, 'OrgTasksHapSigner.java');
   checked(path.join(java, 'javac'), ['-encoding', 'UTF-8', '-cp', jar, '-d', local, source]);
-  const output = path.join(root, `entry/build/default/outputs/${target}`);
+  const output = path.join(root, `entry/build/${hvigorProduct}/outputs/${target}`);
   const unsigned = path.join(output, `entry-${target}-unsigned.hap`);
   const signed = path.join(output, `entry-${target}-signed.hap`);
   // 先移除旧产物，避免签名失败后安装过期 HAP。
   if (fs.existsSync(signed)) fs.unlinkSync(signed);
-  const version = String(config.app.products[0].compatibleSdkVersion);
+  const version = String(selectedProduct.compatibleSdkVersion);
   const compatible = /^\d+$/.test(version) ? version : version.match(/\((\d+)\)/)?.[1];
   if (!compatible) throw new Error('无法确定 HAP 签名使用的兼容 API 版本。');
   const payload = Buffer.from(password);

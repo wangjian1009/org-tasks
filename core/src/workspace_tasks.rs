@@ -77,6 +77,7 @@ impl WorkspaceTasks {
         }
     }
 
+    #[cfg(any(test, feature = "embedded-http"))]
     pub(crate) fn spawn<F, Fut>(&self, start: F) -> Result<Arc<Task>, CoreError>
     where
         F: FnOnce(watch::Receiver<bool>) -> Fut,

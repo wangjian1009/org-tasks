@@ -396,12 +396,14 @@ impl OrgWorkspace {
         })
         .await
     }
+    #[cfg(feature = "embedded-http")]
     pub async fn start_http_server(
         workspace: Self,
         address: std::net::SocketAddr,
     ) -> Result<crate::http_server::EmbeddedHttpServer, CoreError> {
         crate::http_server::EmbeddedHttpServer::start(workspace, address).await
     }
+    #[cfg(feature = "embedded-http")]
     pub async fn stop_http_server(
         server: &mut crate::http_server::EmbeddedHttpServer,
     ) -> Result<(), CoreError> {

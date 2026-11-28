@@ -2,19 +2,20 @@ use org_tasks_core::{OrgWorkspace, QuerySubscriptionRequest, QuerySubscriptionSt
 use std::sync::Arc;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn stop_closes_subscriptions_and_http_servers_across_workspace_clones() {
+async fn stop_closes_services_across_workspace_clones() {
     let workspace = OrgWorkspace::start(vec![]).await.unwrap();
     let subscription = workspace
         .subscribe_query(vec![QuerySubscriptionRequest::new(TaskQuery::default().into(), |_| {})])
         .await
         .unwrap().remove(0);
     let owner = workspace.clone();
-    let shared = workspace.clone();
-    let mut server =
-        OrgWorkspace::start_http_server(shared.clone(), "127.0.0.1:0".parse().unwrap())
-            .await
-            .unwrap();
-    let address = server.address();
+    #[cfg(feature = "embedded-http")]
+    let mut server = OrgWorkspace::start_http_server(
+        workspace.clone(),
+        "127.0.0.1:0".parse().unwrap(),
+    )
+    .await
+    .unwrap();
     tokio::time::timeout(std::time::Duration::from_secs(3), owner.stop())
         .await
         .unwrap()
@@ -30,16 +31,20 @@ async fn stop_closes_subscriptions_and_http_servers_across_workspace_clones() {
             .await
             .is_err()
     );
-    assert!(
-        OrgWorkspace::start_http_server(shared, "127.0.0.1:0".parse().unwrap())
-            .await
-            .is_err()
-    );
-    assert!(std::net::TcpStream::connect(address).is_err());
-    let rebound = std::net::TcpListener::bind(address).unwrap();
     owner.stop().await.unwrap();
-    OrgWorkspace::stop_http_server(&mut server).await.unwrap();
-    drop(rebound);
+    #[cfg(feature = "embedded-http")]
+    {
+        assert!(
+            OrgWorkspace::start_http_server(workspace, "127.0.0.1:0".parse().unwrap())
+                .await
+                .is_err()
+        );
+        let address = server.address();
+        assert!(std::net::TcpStream::connect(address).is_err());
+        let rebound = std::net::TcpListener::bind(address).unwrap();
+        OrgWorkspace::stop_http_server(&mut server).await.unwrap();
+        drop(rebound);
+    }
 }
 
 #[tokio::test]

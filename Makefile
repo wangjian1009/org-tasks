@@ -21,7 +21,7 @@ export DEVECO_SDK_HOME
 export PATH := $(NODE_HOME)/bin:$(HVIGOR_HOME)/bin:$(OHPM):$(HDC):$(PATH)
 
 # 构建产物
-HAP_DIR := entry/build/default/outputs/default
+PRIVATE_HAP := entry/build/private/outputs/private/entry-private-signed.hap
 
 # 应用信息（根据实际项目修改）
 BUNDLE_NAME := io.github.wangjian1009.orgtasks
@@ -47,33 +47,29 @@ check-sdk:
 		exit 1; \
 	}
 
-# 编译 Debug 包
+# 编译 Private Debug 包
 build: deps check-sdk
-	@echo ">>> 编译 Debug 包..."
-	@"$(NODE_HOME)/bin/node" scripts/build-hap.cjs debug "$(DEVECO_HOME)"
+	@echo ">>> 编译 Private Debug 包..."
+	@"$(NODE_HOME)/bin/node" scripts/build-hap.cjs private debug "$(DEVECO_HOME)"
 
 # 编译模拟器验收测试包，与正式页面入口分离。
 build-test: deps check-sdk
-	@"$(NODE_HOME)/bin/node" scripts/build-hap.cjs debug "$(DEVECO_HOME)" ohosTest
+	@"$(NODE_HOME)/bin/node" scripts/build-hap.cjs private debug "$(DEVECO_HOME)" ohosTest
 
-# 编译 Release 包
+# 编译 Public Release 包
 release: deps check-sdk
-	@echo ">>> 编译 Release 包..."
-	@"$(NODE_HOME)/bin/node" scripts/build-hap.cjs release "$(DEVECO_HOME)"
+	@echo ">>> 编译 Public Release 包..."
+	@"$(NODE_HOME)/bin/node" scripts/build-hap.cjs public release "$(DEVECO_HOME)"
 
 # 安装到设备
 install: build
-	@hap_file="$$(find "$(HAP_DIR)" -maxdepth 1 -type f -name '*-signed.hap' -print -quit)"; \
-		test -n "$$hap_file" || { echo "未找到已签名 HAP，请先执行 make build。"; exit 1; }; \
-		echo ">>> 安装应用: $$hap_file"; \
-		$(HDC_DEVICE) install -r "$$hap_file"
+	@$(MAKE) install-only
 
 # 仅安装（不重新编译）
 install-only:
-	@hap_file="$$(find "$(HAP_DIR)" -maxdepth 1 -type f -name '*-signed.hap' -print -quit)"; \
-		test -n "$$hap_file" || { echo "未找到已签名 HAP，请先执行 make build。"; exit 1; }; \
-		echo ">>> 安装应用: $$hap_file"; \
-		$(HDC_DEVICE) install -r "$$hap_file"
+	@test -f "$(PRIVATE_HAP)" || { echo "未找到已签名 Private HAP，请先执行 make build。"; exit 1; }
+	@echo ">>> 安装应用: $(PRIVATE_HAP)"
+	$(HDC_DEVICE) install -r "$(PRIVATE_HAP)"
 
 # 启动应用
 run:
@@ -175,9 +171,9 @@ setup-hooks:
 help:
 	@echo "可用目标:"
 	@echo "  make deps          安装依赖"
-	@echo "  make build         编译 Debug 包"
-	@echo "  make build-test    编译专用模拟器数据准备包"
-	@echo "  make release       编译 Release 包"
+	@echo "  make build         编译 Private Debug 包"
+	@echo "  make build-test    编译 Private 模拟器数据准备包"
+	@echo "  make release       编译 Public Release 包"
 	@echo "  make install       编译并安装到设备"
 	@echo "  make install-only  仅安装（不编译）"
 	@echo "  make run           启动应用"

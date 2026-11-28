@@ -17,9 +17,16 @@ name = "sync_merge_cases"
 path = "tests/sync_merge_cases.rs"
 harness = false
 
+[[test]]
+name = "embedded_http"
+required-features = ["embedded-http"]
+
+[features]
+embedded-http = ["dep:axum", "dep:tower"]
+
 [dependencies]
-axum = { version = "0.7", features = ["json"] }
-tower = { version = "0.5", features = ["util"] }
+axum = { version = "0.7", features = ["json"], optional = true }
+tower = { version = "0.5", features = ["util"], optional = true }
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
 clap = { version = "4.5", features = ["derive"] }
 getrandom = "0.4"

@@ -1,10 +1,11 @@
-import { localizedText } from '../ui/LocalizedText'
+import { HttpWorkspace } from './HttpWorkspace'
+import { localizedText } from '../../../main/ets/ui/LocalizedText'
 import { Context } from '@kit.AbilityKit'
 import { window } from '@kit.ArkUI'
 import { HttpNavigationService } from './HttpNavigationService'
 import { HttpRepositoryService } from './HttpRepositoryService'
-import { AppConfigService } from './AppConfigService'
-import { CoreWorkspace, NativeCoreService } from './NativeCoreService'
+import { AppConfigService } from '../../../main/ets/services/AppConfigService'
+import { CoreWorkspace, NativeCoreService } from '../../../main/ets/services/NativeCoreService'
 
 // 仅由 APP 的测试启动参数启用，不持久化、不提供普通用户入口。
 export class HttpApiService {
@@ -57,7 +58,8 @@ export class HttpApiService {
     const workspace = await NativeCoreService.workspaceFor(config.repos, config.todoDefaults, config.coreSettings)
     if (HttpApiService.workspace && HttpApiService.workspace !== workspace) await HttpApiService.disconnect()
     const generation = HttpApiService.generation
-    const info = await workspace.startHttpServer(8787, (request, respond): void => {
+    const http = workspace.nativeWorkspace() as Object as HttpWorkspace
+    const info = await http.startHttpServer(8787, (request, respond): void => {
       const deadline = Date.now() + 14000
       const active = (): boolean => HttpApiService.enabled && HttpApiService.generation === generation &&
         HttpApiService.workspace === workspace && Date.now() < deadline
@@ -80,7 +82,8 @@ export class HttpApiService {
 
   private static async disconnect(): Promise<void> {
     HttpApiService.generation++
-    if (HttpApiService.workspace) await HttpApiService.workspace.stopHttpServer()
+    const workspace = HttpApiService.workspace
+    if (workspace) await (workspace.nativeWorkspace() as Object as HttpWorkspace).stopHttpServer()
     HttpApiService.workspace = undefined
   }
 

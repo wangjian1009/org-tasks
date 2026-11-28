@@ -1,13 +1,14 @@
+import { HttpUiRequest, HttpUiResponse } from './HttpWorkspace'
 import { Context } from '@kit.AbilityKit'
 import { url } from '@kit.ArkTS'
 import { defaultSyncOptions, normalizeSyncOptions } from 'liborg_tasks_harmony.so'
-import { AppConfig, RepoConfig } from '../models/OrgTask'
-import { SYSTEM_REPOSITORY_ID } from '../models/SystemRepository'
-import { AppConfigService } from './AppConfigService'
-import { CredentialService } from './CredentialService'
-import { CoreHttpUiRequest, CoreHttpUiResponse, NativeCoreService } from './NativeCoreService'
-import { RepositorySetupService } from './RepositorySetupService'
-import { RepositorySyncService, SyncStartPolicy } from './RepositorySyncService'
+import { AppConfig, RepoConfig } from '../../../main/ets/models/OrgTask'
+import { SYSTEM_REPOSITORY_ID } from '../../../main/ets/models/SystemRepository'
+import { AppConfigService } from '../../../main/ets/services/AppConfigService'
+import { CredentialService } from '../../../main/ets/services/CredentialService'
+import { NativeCoreService } from '../../../main/ets/services/NativeCoreService'
+import { RepositorySetupService } from '../../../main/ets/services/RepositorySetupService'
+import { RepositorySyncService, SyncStartPolicy } from '../../../main/ets/services/RepositorySyncService'
 
 interface RepositoryInput {
   id?: string
@@ -63,7 +64,7 @@ function view(repo: RepoConfig): RepositoryView {
   }
 }
 
-function inputFor(request: CoreHttpUiRequest): RepositoryInput {
+function inputFor(request: HttpUiRequest): RepositoryInput {
   let input: RepositoryInput
   try { input = JSON.parse(request.body) as RepositoryInput }
   catch (_) { throw invalid('请求必须为 JSON 对象') }
@@ -107,7 +108,7 @@ function validateWebDavUrl(value: string): void {
 export class HttpRepositoryService {
   private static changing: boolean = false
 
-  static async handle(context: Context, request: CoreHttpUiRequest, active: () => boolean): Promise<CoreHttpUiResponse> {
+  static async handle(context: Context, request: HttpUiRequest, active: () => boolean): Promise<HttpUiResponse> {
     try {
       ensureActive(active)
       if (request.method === 'GET') {

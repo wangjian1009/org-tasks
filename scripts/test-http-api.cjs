@@ -10,8 +10,8 @@ if (process.argv.includes('--help') || process.argv.includes('-h')) {
   process.exit(0);
 }
 const ts = require('/Applications/DevEco-Studio.app/Contents/sdk/default/openharmony/ets/build-tools/ets-loader/node_modules/typescript');
-function load(name, mocks, globals = {}) {
-  const file = path.resolve('entry/src/main/ets', name + '.ets');
+function load(name, mocks, globals = {}, sourceSet = 'private') {
+  const file = path.resolve('entry/src', sourceSet, 'ets', name + '.ets');
   const code = transpileFixture(ts, fs.readFileSync(file, 'utf8'), { compilerOptions: {
     target: ts.ScriptTarget.ES2021, module: ts.ModuleKind.CommonJS
   } }).outputText;
@@ -30,7 +30,7 @@ function load(name, mocks, globals = {}) {
 }
 function fixture() {
   let current, failure; const calls = [], watchers = new Set(), handlers = [], activeChecks = [];
-  function workspace(name) { return { async startHttpServer(port, handler) {
+  function workspace(name) { return { nativeWorkspace() { return this; }, async startHttpServer(port, handler) {
     handlers.push(handler);
     calls.push(['start', name, port]); if (failure) throw failure; return { address: '127.0.0.1:8787' };
   }, async stopHttpServer() { calls.push(['stop', name]); } }; }
@@ -38,10 +38,10 @@ function fixture() {
   const Service = load('services/HttpApiService', {
     './HttpNavigationService': { HttpNavigationService: { async handle(_, request, active) { activeChecks.push(active); return { status: 200, body: '{}' }; } } },
     './HttpRepositoryService': { HttpRepositoryService: { async handle() { return { status: 200, body: '[]' }; } } },
-    './AppConfigService': { AppConfigService: { async load(context, credentials) {
+    '../../../main/ets/services/AppConfigService': { AppConfigService: { async load(context, credentials) {
       assert.equal(credentials, false); return { repos: [] };
     }, watchChanges(fn) { watchers.add(fn); }, stopWatchingChanges(fn) { watchers.delete(fn); } } },
-    './NativeCoreService': { NativeCoreService: { async workspaceFor() { return current; } } }
+    '../../../main/ets/services/NativeCoreService': { NativeCoreService: { async workspaceFor() { return current; } } }
   }).HttpApiService;
   return { Service, calls, watchers, handlers, activeChecks, change() { current = workspace('b'); for (const fn of watchers) fn(); }, fail(value) { failure = value; } };
 }
@@ -67,11 +67,11 @@ test('监听失败拒绝启动并清理配置监听，之后可以重试', async
 });
 test('普通启动不启用 HTTP，仅显式布尔测试参数生效，销毁停止', async () => {
   let starts = 0, stops = 0;
-  const Ability = load('entryability/EntryAbility', {
+  const globals = { AppStorage: { has() { return true; } } };
+  const PublicAbility = load('entryability/EntryAbility', {
     '../services/NativeCoreService': { NativeCoreService: { start() {} } },
     '@kit.AbilityKit': { UIAbility: class {}, ConfigurationConstant: { ColorMode: { COLOR_MODE_DARK: 1 } } },
     '../services/NotificationManager': { NotificationManager: { async start() {}, resume() {}, stop() {}, hasMissingRepository() { return false; } } },
-    '../services/HttpApiService': { HttpApiService: { attachWindow() {}, async start() { starts++; }, async stop() { stops++; } } },
     '../services/OnboardingService': { async prepareOnboarding() { return undefined; } },
     '../services/LegacySyncScheduleService': { LegacySyncScheduleService: { async remove() {} } },
     '../services/BackgroundRepositorySyncService': {},
@@ -80,8 +80,19 @@ test('普通启动不启用 HTTP，仅显式布尔测试参数生效，销毁停
     '../services/DataSetManager': {},
     '../services/NotificationPermissionService': { NotificationPermissionService: { stop() {} } },
     '../ui/Theme': {}
-  }, { AppStorage: { has() { return true; } } }).default;
-  const ability = new Ability(); ability.context = { getApplicationContext() { return { setColorMode() {} }; } };
+  }, globals, 'main').default;
+  const PrivateAbility = load('entryability/PrivateEntryAbility', {
+    './EntryAbility': { default: PublicAbility },
+    '../../../private/ets/services/HttpApiService': { HttpApiService: { attachWindow() {}, async start() { starts++; }, async stop() { stops++; } } }
+  }, globals, 'main').default;
+  const publicAbility = new PublicAbility();
+  publicAbility.context = { getApplicationContext() { return { setColorMode() {} }; } };
+  const testWant = { parameters: { httpApiEnabled: true, httpApiPage: 'pages/Planned' } };
+  await publicAbility.onCreate(testWant, {});
+  publicAbility.onNewWant(testWant, {});
+  assert.equal(starts, 0);
+  assert.equal(publicAbility.destination(testWant), undefined);
+  const ability = new PrivateAbility(); ability.context = { getApplicationContext() { return { setColorMode() {} }; } };
   await ability.onCreate({}, {}); assert.equal(starts, 0);
   await ability.onCreate({ parameters: { httpApiEnabled: 'true' } }, {}); assert.equal(starts, 0);
   await ability.onCreate({ parameters: { httpApiEnabled: true } }, {}); assert.equal(starts, 1);
@@ -89,6 +100,16 @@ test('普通启动不启用 HTTP，仅显式布尔测试参数生效，销毁停
   ability.onNewWant({ parameters: { httpApiEnabled: false } }, {}); assert.equal(stops, 1);
   ability.onNewWant({ parameters: { httpApiEnabled: true } }, {}); assert.equal(starts, 2);
   ability.onDestroy(); assert.equal(stops, 2);
+  for (const name of ['Inbox', 'Today', 'Planned', 'Waiting', 'Anytime', 'Someday', 'Memo', 'Logbook', 'Trash', 'Files']) {
+    const url = 'pages/' + name;
+    assert.equal(ability.destination({ parameters: { httpApiEnabled: true, httpApiPage: url } }).current.url, url);
+    for (const enabled of [undefined, false, 'true']) {
+      assert.equal(ability.destination({ parameters: { httpApiEnabled: enabled, httpApiPage: url } }), undefined);
+    }
+  }
+  for (const httpApiPage of ['pages/OrgFileDetail', 'pages/MemoEdit', '../pages/Today', '', 1]) {
+    assert.equal(ability.destination({ parameters: { httpApiEnabled: true, httpApiPage } }), undefined);
+  }
 });
 
 

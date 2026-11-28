@@ -53,7 +53,7 @@ test('分享后直接加载收件箱，备忘新建和编辑冷暖启动均只�
   const restoredPaths = [];
   let initialization = Promise.resolve();
   const { pageNavigatorMock } = require('./helpers/page-navigator.cjs');
-  const EntryAbility = etsLoader({
+  const load = etsLoader({
     '../services/PageNavigator': { ...pageNavigatorMock, PageNavigator: { shared: {
       ...pageNavigatorMock.PageNavigator.shared,
       restore(path) { restoredPaths.push(JSON.parse(JSON.stringify({ pages: path.pages }))); }
@@ -67,11 +67,12 @@ test('分享后直接加载收件箱，备忘新建和编辑冷暖启动均只�
     '../services/LegacySyncScheduleService': { LegacySyncScheduleService: { async remove() {} } },
     '../services/BackgroundRepositorySyncService': { BackgroundRepositorySyncService: { async start() {} } },
     '../services/NotificationManager': { NotificationManager: { async start() {}, resume() {}, stop() {}, hasMissingRepository() { return false; } } },
-    '../services/HttpApiService': { HttpApiService: { attachWindow() {}, async start() {}, async stop() {} } },
+    '../../../private/ets/services/HttpApiService': { HttpApiService: { attachWindow() {}, async start() {}, async stop() {} } },
     '../services/DataSetManager': { DataSetManager: { async flushAll() {} } },
     '../services/RepositorySyncService': { emptyRepositorySyncState() {} },
     '../ui/Theme': { UiColor: {} }
-  }, { LocalStorage: class { constructor(values) { this.values = values; } }, AppStorage: { has: () => true } })('entryability/EntryAbility').default;
+  }, { LocalStorage: class { constructor(values) { this.values = values; } }, AppStorage: { has: () => true } });
+  const EntryAbility = load('entryability/EntryAbility').default;
   const ability = new EntryAbility();
   const pages = [], destinations = [];
   const mainWindow = { async setWindowSystemBarProperties() {}, getUIContext() {
@@ -122,7 +123,8 @@ test('分享后直接加载收件箱，备忘新建和编辑冷暖启动均只�
   assert.deepEqual(restoredPaths.at(-1), { pages: [memoRoot, { url: 'pages/MemoEdit', params: { memoId: 'cold-record' } }] });
   let release;
   initialization = new Promise(resolve => { release = resolve; });
-  const pendingCold = new EntryAbility();
+  const PrivateEntryAbility = load('entryability/PrivateEntryAbility').default;
+  const pendingCold = new PrivateEntryAbility();
   const creating = pendingCold.onCreate({ parameters: { httpApiEnabled: true, httpApiPage: 'pages/Planned' } }, {});
   const beforeWindow = pages.length;
   await pendingCold.onWindowStageCreate(stage);

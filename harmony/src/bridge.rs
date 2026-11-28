@@ -400,12 +400,14 @@ pub fn release_workspace(handle: u64) {
         } else { None }
     } else { None };
     if let Some(session) = released {
-        let server = {
+        #[cfg(feature = "loki-private")]
+        {
             crate::http_ui::cancel(handle);
             let mut state = EMBEDDED_HTTP.get_or_init(Default::default).lock().unwrap_or_else(|error| error.into_inner());
-            if state.as_ref().is_some_and(|(owner, _)| *owner == handle) { state.take() } else { None }
-        };
-        drop(server);
+            let server = if state.as_ref().is_some_and(|(owner, _)| *owner == handle) { state.take() } else { None };
+            drop(state);
+            drop(server);
+        }
         let mut subscriptions = QUERY_SUBSCRIPTIONS.get_or_init(Default::default).lock().unwrap_or_else(|error| error.into_inner());
         let ids = subscriptions.iter().filter(|(_, (owner, _))| *owner == handle).map(|(id, _)| *id).collect::<Vec<_>>();
         let removed = ids.into_iter().filter_map(|id| subscriptions.remove(&id)).collect::<Vec<_>>();
@@ -3414,7 +3416,9 @@ mod page_data_bridge_tests {
 }
 
 
+#[cfg(feature = "loki-private")]
 static EMBEDDED_HTTP: OnceLock<Mutex<Option<(u64, org_tasks_core::http_server::EmbeddedHttpServer)>>> = OnceLock::new();
+#[cfg(feature = "loki-private")]
 pub fn workspace_start_http_server(handle: u64, port: u16, monitor: u64) -> Result<String, CoreError> {
     let ui = crate::http_ui::UiBridge::new(handle, monitor);
     let shared = workspace_for_handle(handle)?;
@@ -3430,6 +3434,7 @@ pub fn workspace_start_http_server(handle: u64, port: u16, monitor: u64) -> Resu
     *state = Some((handle, server));
     Ok(response)
 }
+#[cfg(feature = "loki-private")]
 pub fn workspace_stop_http_server(handle: u64) -> Result<(), CoreError> {
     let removed = {
         let mut state = EMBEDDED_HTTP.get_or_init(Default::default).lock().map_err(|_| CoreError::Store("HTTP 服务状态锁不可用".into()))?;
@@ -3439,11 +3444,13 @@ pub fn workspace_stop_http_server(handle: u64) -> Result<(), CoreError> {
     if let Some((_, mut server)) = removed { runtime(handle)?.block_on(OrgWorkspace::stop_http_server(&mut server))?; }
     Ok(())
 }
+#[cfg(feature = "loki-private")]
 pub fn workspace_http_server_status(handle: u64) -> Result<String, CoreError> {
     let state = EMBEDDED_HTTP.get_or_init(Default::default).lock().map_err(|_| CoreError::Store("HTTP 服务状态锁不可用".into()))?;
     encode(&state.as_ref().filter(|(owner, _)| *owner == handle).map(|(_, server)| serde_json::json!({"address":server.address().to_string()})))
 }
 
+#[cfg(feature = "loki-private")]
 #[cfg(test)]
 mod embedded_http_tests {
     use super::*;

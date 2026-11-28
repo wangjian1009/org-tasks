@@ -8,14 +8,14 @@ if (process.argv.includes('-h') || process.argv.includes('--help')) {
   console.log('用法: node scripts/test-http-navigation.cjs\n验证导航 HTTP 请求、路径校验、目标身份、并发冲突和编辑保护。'); process.exit(0);
 }
 const ts = require('/Applications/DevEco-Studio.app/Contents/sdk/default/openharmony/ets/build-tools/ets-loader/node_modules/typescript');
-function load(name, mocks) {
-  const file = path.resolve('entry/src/main/ets/services', name+'.ets');
+function load(name, mocks, sourceSet = 'private') {
+  const file = path.resolve('entry/src', sourceSet, 'ets/services', name+'.ets');
   const module = {exports:{}};
   const code = transpileFixture(ts, fs.readFileSync(file,'utf8'), {compilerOptions:{target:ts.ScriptTarget.ES2021,module:ts.ModuleKind.CommonJS}}).outputText;
   vm.runInThisContext('(function(require,module,exports){'+code+'\n})',{filename:file})(name=>{assert.ok(name in mocks,name);return mocks[name]},module,module.exports);
   return module.exports;
 }
-const {PagePath} = load('PagePath',{});
+const {PagePath} = load('PagePath', {}, 'main');
 function fixture() {
   let failSave=false,canLeave=true,busy=false,missing=false,active=true,delay,project=true;
   const applied=[],queries=[],config={repos:[{id:'host',rootDirectory:'/qa'}]};
@@ -26,11 +26,11 @@ function fixture() {
     async query(value){queries.push(value);if(delay)await delay;return [{type:'file',result:missing?[]:[{project:()=>project?'项目':null}]}]},
     async fileAt(){if(missing)throw new Error('missing');return {nodes:()=>[task]}}};
   const service=load('HttpNavigationService',{
-    './MemoNavigation': { MemoNavigation: { async findInConfig(_, id) { return !missing && id === 'memo' ? task : undefined; } } },
-    './AppConfigService':{AppConfigService:{async load(){return config}}},
-    './NativeCoreService':{NativeCoreService:{async workspaceFor(){return workspace}},fileResult:value=>value.result},
-    './PageNavigator':{PageNavigator:{shared:navigator}},'./PagePath':{PagePath},
-    './TaskInlineService':{TaskInlineSession:{async end(){return !failSave}}}
+    '../../../main/ets/services/MemoNavigation': { MemoNavigation: { async findInConfig(_, id) { return !missing && id === 'memo' ? task : undefined; } } },
+    '../../../main/ets/services/AppConfigService':{AppConfigService:{async load(){return config}}},
+    '../../../main/ets/services/NativeCoreService':{NativeCoreService:{async workspaceFor(){return workspace}},fileResult:value=>value.result},
+    '../../../main/ets/services/PageNavigator':{PageNavigator:{shared:navigator}},'../../../main/ets/services/PagePath':{PagePath},
+    '../../../main/ets/services/TaskInlineService':{TaskInlineSession:{async end(){return !failSave}}}
   }).HttpNavigationService;
   const context={getHostContext:()=>({})};
   const call=async(method,body)=>{const value=await service.handle(context,{method,body:typeof body==='string'?body:JSON.stringify(body)},()=>active);return{status:value.status,body:JSON.parse(value.body)}};

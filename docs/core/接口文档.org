@@ -107,7 +107,7 @@ pub fn merge(
 
 ~OrgWorkspace~ 定义于上层 ~core::workspace~ ，由 crate 根继续导出；它组合各模块并聚合应用中的零到多个仓库。Core 不创建或持有 runtime，查询中的独立读取、解析和任务投影通过调用方 runtime 上的 Tokio 任务执行，并经通道逐项回送；结果合并也作为 Tokio 任务执行，查询完成后返回。它是运行时构造输入，不是持久化实体。
 
-~start(repos).await~ 在宿主提供的持续运行 Tokio 上校验仓库集合、初始化通知中心与内部任务管理，并启动本 Workspace 专属的命令 ~process~ 、文件状态 ~process~ 、仓库错误 ~process~ 和 ~NotificationCenter::process~ ；不扫描业务文件；启动加载受保护的基线元数据，也不创建或拥有 runtime。 ~stop().await~ 禁止接收新的查询、修改和后台任务，先等待在途操作与普通后台任务完成，再通过 oneshot 通知 process 停止；process 关闭请求入口、处理完已入队请求并解除全部订阅，stop 等待处理任务完成；APP 内嵌 HTTP 服务接收停止信号后优雅结束。重复或并发调用 stop 均等待同一批任务，取消一次等待不会丢失任务句柄；某个任务失败时仍等待其余任务，并返回错误。停止后不能重新启动同一对象，应调用 start 创建新对象。
+~start(repos).await~ 在宿主提供的持续运行 Tokio 上校验仓库集合、初始化通知中心与内部任务管理，并启动本 Workspace 专属的命令 ~process~ 、文件状态 ~process~ 、仓库错误 ~process~ 和 ~NotificationCenter::process~ ；不扫描业务文件；启动加载受保护的基线元数据，也不创建或拥有 runtime。 ~stop().await~ 禁止接收新的查询、修改和后台任务，先等待在途操作与普通后台任务完成，再通过 oneshot 通知 process 停止；process 关闭请求入口、处理完已入队请求并解除全部订阅，stop 等待处理任务完成；启用 ~embedded-http~ 时，APP 内嵌 HTTP 服务接收停止信号后优雅结束。重复或并发调用 stop 均等待同一批任务，取消一次等待不会丢失任务句柄；某个任务失败时仍等待其余任务，并返回错误。停止后不能重新启动同一对象，应调用 start 创建新对象。
 
 Workspace 的 clone 共享同一命令队列、配置快照、历史与停止结果；停止任一副本会停止全部副本。 ~OrgWorkspace~ 只持有命令句柄，私有 ~WorkspaceState~ 归异步 ~process~ 独占，宿主直接克隆句柄，不包装整体 mutex。 ~start~ 在宿主当前 Tokio 上启动命令、文件状态和通知处理 task；宿主先等待 ~stop~ ，再关闭 runtime。独立 OrgRepo 的业务不自动进入 Workspace 调度，活动应用的查询、修改和同步应通过 Workspace 提交。
 
@@ -184,6 +184,8 @@ impl OrgWorkspace {
 ~read_repo~ 的闭包只取得独立仓库配置，必须只执行只读业务；不能重入并等待当前 Workspace 的后续命令。 ~sync_repos~ 自动传递本 Workspace 的 NotificationCenter；同步开始时间由 Core 在仓库实际取得锁并恢复历史后生成；同毫秒或时钟回退时推进到最近历史之后，宿主不传开始时间。 ~start_http_server~ 直接接收 Workspace 句柄，移除外层 ~Arc<Mutex<OrgWorkspace>>~ 。
 
 ~Filter~ 、表达式节点、日期条件、区间及排序节点均为 Core 内部实现类型，不再作为跨 crate API 导出。公开查询投影继续使用 ~FilterTask~ 、 ~FilterDate~ 、 ~FilterStateType~ 、 ~AddressLink~ 与 ~AppLink~ 。
+
+~embedded-http~ 是默认关闭的 Cargo 特性。启用后， ~OrgWorkspace::start_http_server~ 与 ~OrgWorkspace::stop_http_server~ 管理当前 Workspace 的回环监听。相关生命周期与 REST 契约见 [[file:APP内嵌HTTP接口.org][APP 内嵌 HTTP 接口]]。
 
 *** 任务展示数据
 

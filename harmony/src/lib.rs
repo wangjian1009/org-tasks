@@ -5,6 +5,7 @@
 
 mod bridge;
 mod runtime;
+#[cfg(feature = "loki-private")]
 mod http_ui;
 
 use std::cell::RefCell;
@@ -678,6 +679,7 @@ pub extern "C" fn org_tasks_harmony_workspace_unsubscribe_query(handle: u64, id:
 }
 
 
+#[cfg(feature = "loki-private")]
 #[unsafe(no_mangle)]
 pub extern "C" fn org_tasks_harmony_workspace_start_http_server(handle: u64, port: u16, monitor: u64) -> *mut c_char {
     string_result(bridge::workspace_start_http_server(handle, port, monitor))
@@ -686,14 +688,17 @@ pub extern "C" fn org_tasks_harmony_workspace_start_http_server(handle: u64, por
 ///
 /// # Safety
 /// `response` 必须是有效的 NUL 结尾 UTF-8 字符串。
+#[cfg(feature = "loki-private")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn org_tasks_harmony_http_ui_respond(id: u64, response: *const c_char) {
     if let Ok(response) = read_c_string(response) { http_ui::respond(id, &response); }
 }
+#[cfg(feature = "loki-private")]
 #[unsafe(no_mangle)]
 pub extern "C" fn org_tasks_harmony_workspace_stop_http_server(handle: u64) -> *mut c_char {
     string_result(bridge::workspace_stop_http_server(handle).map(|_| "{}".into()))
 }
+#[cfg(feature = "loki-private")]
 #[unsafe(no_mangle)]
 pub extern "C" fn org_tasks_harmony_workspace_http_server_status(handle: u64) -> *mut c_char {
     string_result(bridge::workspace_http_server_status(handle))

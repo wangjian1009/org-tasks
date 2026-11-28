@@ -65,8 +65,6 @@ import {
   QuerySubscriptionStart as NativeQuerySubscriptionStart,
   QuerySubscriptionRequest as NativeQuerySubscriptionRequest,
   QuerySubscriptionStatus as NativeQuerySubscriptionStatus,
-  HttpServerInfo as NativeHttpServerInfo,
-  HttpUiHandler, HttpUiRequest, HttpUiResponse,
   SyncRequiredNotification as NativeSyncRequiredNotification,
   CoreNotification as NativeCoreNotification,
   NotificationChange as NativeNotificationChange,
@@ -222,10 +220,6 @@ export type CoreDataChangeMonitor = NativeDataChangeMonitor
 export type CoreQuerySubscriptionRequest = NativeQuerySubscriptionRequest
 export type CoreQuerySubscriptionStart = NativeQuerySubscriptionStart
 export type CoreQuerySubscriptionStatus = NativeQuerySubscriptionStatus
-export type CoreHttpUiHandler = HttpUiHandler
-export type CoreHttpUiRequest = HttpUiRequest
-export type CoreHttpUiResponse = HttpUiResponse
-export type CoreHttpServerInfo = NativeHttpServerInfo
 export type CoreTaskModificationOperation = NativeTaskModificationOperation
 export type CoreTaskModification = NativeTaskModification
 
@@ -336,9 +330,8 @@ export class CoreWorkspace {
     this.native = native
   }
 
-  async startHttpServer(port: number = 8787, handler?: CoreHttpUiHandler): Promise<CoreHttpServerInfo> { return await this.native.startHttpServer(port, handler) }
-  async stopHttpServer(): Promise<void> { await this.native.stopHttpServer() }
-  async httpServerStatus(): Promise<CoreHttpServerInfo | null> { return await this.native.httpServerStatus() }
+  nativeWorkspace(): NativeWorkspace { return this.native }
+
   async setTodoDefaults(settings: string): Promise<void> { await this.native.setTodoDefaults(settings) }
   async getSettings(): Promise<CoreSettings> { return await this.native.getSettings() }
   async setSettings(settings: CoreSettings): Promise<void> { await this.native.setSettings(settings) }
