@@ -13,6 +13,8 @@ Expand the task and make sure it is still open and the reminder time has not pas
 :END:
 A reminder marked Registered has a matching system calendar event. If registration failed, open Settings → App → Task reminders and check that reminders are enabled and calendar access is granted.
 
+When reminders are enabled, the app writes alerts for open tasks to its dedicated calendar and updates them on launch and as tasks change. The calendar event uses the scheduled date first, then the deadline, then the reminder time. When a date has no time, the event starts at midnight. Events last five minutes by default, and you can change the duration in settings. A reminder after the event starts extends its end time to cover the reminder. The highest-priority tasks are marked Important in the calendar.
+
 [[orgtasks://page/task-reminders][Open Task reminders]]
 
 * Check system notifications

@@ -189,14 +189,6 @@ struct Settings {
     } catch (error) { this.message = localizedText($r('app.string.text_couldn_t_update_calendar_permissions'), String(coreErrorMessage(error as CoreBridgeError))) }
     finally { this.calendarBusy = false }
   }
-  reminderHelpDetail(): string {
-    return localizedText($r('app.string.text_upon_opening_write_uncompleted_alarms_into_a')) +
-      localizedText($r('app.string.text_you_need_to_give_calendar_reading_and')) +
-      localizedText($r('app.string.text_the_event_is_preferred_to_scheduled_followed')) +
-      localizedText($r('app.string.text_the_event_lasts_for_5_minutes_with')) +
-      localizedText($r('app.string.text_automatically_check_events_on_start_up_and')) +
-      localizedText($r('app.string.text_current_status'), String(this.reminderSummary))
-  }
   onBackPress(): boolean {
     if (this.appLinkPickerOpen) { if (!this.appLinkBusy && !this.appLinkPickerBusy) this.appLinkPickerOpen = false; return true }
     if (this.filePickerOpen) { if (!this.filePickerBusy) this.filePickerOpen = false; return true }
@@ -668,7 +660,8 @@ struct Settings {
 
   @Builder
   taskReminderSettings() {
-    SettingsGroup({ title: localizedText($r('app.string.text_task_reminders_on_this_device')), detail: this.reminderHelpDetail() }) {
+    SettingsGroup({ title: localizedText($r('app.string.text_task_reminders_on_this_device')),
+      onHelp: (): void => { this.openHelp('help-reminder-help', 'registration') } }) {
       Row() {
         Text($r('app.string.text_enable_task_alarm')).fontSize(16).fontColor(UiColor.text).layoutWeight(1)
         Toggle({ type: ToggleType.Switch, isOn: this.reminderEnabled }).id('reminder_global_enabled')
@@ -685,10 +678,8 @@ struct Settings {
           .onBlur((): void => { this.preferenceSave.flush() })
       }.width('100%').padding(16)
       SettingsRow({ title: localizedText($r('app.string.text_organisation_2')), value: this.calendarDetail(), action: (): void => { this.manageCalendar() } })
-      SettingsRow({ title: localizedText($r('app.string.text_reminder_activity')), icon: $r('app.media.nav_logbook'),
+      SettingsRow({ title: localizedText($r('app.string.text_reminder_activity')), icon: $r('app.media.nav_logbook'), divider: false,
         action: (): void => { this.openSection('提醒操作日志') } }).id('reminder_operation_entry')
-      SettingsRow({ title: localizedText($r('app.string.help_reminder_article')), icon: $r('app.media.ui_info'), divider: false,
-        action: (): void => { this.openHelp('help-reminder-help', 'registration') } })
     }
     SettingsGroup({ title: localizedText($r('app.string.reminder_task_list')), detail: localizedText($r('app.string.text_shares_the_same_task_data_set_with')) }) {
       TaskReminderList()
@@ -705,12 +696,11 @@ struct Settings {
 
   @Builder
   fileEntries() {
-    SettingsGroup({ title: localizedText($r('app.string.text_entry_notebook')), detail: localizedText($r('app.string.text_when_you_select_a_notebook_the_records')) }) {
+    SettingsGroup({ title: localizedText($r('app.string.text_entry_notebook')),
+      onHelp: (): void => { this.openHelp('help-file-entries') } }) {
       SettingsRow({ title: localizedText($r('app.string.text_inbox')), value: this.fileTargetTitle('inbox'), detail: this.fileTargetDetail('inbox'), icon: $r('app.media.nav_inbox'), action: (): void => { this.openFilePicker('inbox') } })
       SettingsRow({ title: localizedText($r('app.string.text_someday')), value: this.fileTargetTitle('someday'), detail: this.fileTargetDetail('someday'), icon: $r('app.media.nav_someday'), action: (): void => { this.openFilePicker('someday') } })
-      SettingsRow({ title: localizedText($r('app.string.text_notes')), value: this.fileTargetTitle('memo'), detail: this.fileTargetDetail('memo'), icon: $r('app.media.nav_memo'), action: (): void => { this.openFilePicker('memo') } })
-      SettingsRow({ title: localizedText($r('app.string.help_file_entries_article')), icon: $r('app.media.ui_info'), divider: false,
-        action: (): void => { this.openHelp('help-file-entries') } })
+      SettingsRow({ title: localizedText($r('app.string.text_notes')), value: this.fileTargetTitle('memo'), detail: this.fileTargetDetail('memo'), icon: $r('app.media.nav_memo'), divider: false, action: (): void => { this.openFilePicker('memo') } })
     }
   }
 

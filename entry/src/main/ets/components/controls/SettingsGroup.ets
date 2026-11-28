@@ -5,6 +5,7 @@ import { UiColor } from '../../ui/Theme'
 export struct SettingsGroup {
   @Prop title: string = ''
   @Prop detail: string = ''
+  onHelp?: () => void
   @BuilderParam content: () => void = this.emptyContent
   @Builder emptyContent() {}
 
@@ -12,11 +13,15 @@ export struct SettingsGroup {
     Column({ space: 10 }) {
       Row() {
         Text(this.title).fontSize(13).fontColor(UiColor.secondary).layoutWeight(1)
-        if (this.detail) {
+        if (this.onHelp || this.detail) {
           Button('?').width(32).height(32).padding(0).fontSize(16).borderRadius(16)
             .backgroundColor(Color.Transparent).fontColor(UiColor.secondary)
             .accessibilityText(localizedText($r('app.string.text_view_notes'), String(this.title)))
             .onClick((): void => {
+              if (this.onHelp) {
+                this.onHelp()
+                return
+              }
               this.getUIContext().showAlertDialog({ title: this.title, message: this.detail,
                 confirm: { value: localizedText($r('app.string.text_got_it')), action: () => {} } })
             })
