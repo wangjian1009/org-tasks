@@ -97,18 +97,28 @@ export default class EntryAbility extends UIAbility {
         console.error('加载页面失败:', JSON.stringify(err))
         return
       }
+      this.applyWindowBackground(stage)
       this.contentReady = true
       this.startStartupSync()
       this.activateForegroundFeatures()
     })
   }
 
+  private applyWindowBackground(stage: window.WindowStage): void {
+    try {
+      // 页面加载后，背景色也会用于系统栏下方的窗口区域。
+      stage.getMainWindowSync().setWindowBackgroundColor(UiColor.surface)
+    } catch (error) {
+      console.error('设置主窗口背景失败')
+    }
+  }
+
   async onWindowStageCreate(windowStage: window.WindowStage) {
     try {
       const mainWindow = await windowStage.getMainWindow()
       await mainWindow.setWindowSystemBarProperties({
-        statusBarColor: UiColor.surface,
-        navigationBarColor: UiColor.surface,
+        statusBarColor: '#00000000',
+        navigationBarColor: '#00000000',
         statusBarContentColor: UiColor.text,
         navigationBarContentColor: UiColor.text
       })
@@ -122,6 +132,7 @@ export default class EntryAbility extends UIAbility {
           this.context.terminateSelf().catch((): void => { console.error('退出应用失败') })
         })
         await windowStage.loadContent('pages/PrivacyConsent', storage)
+        this.applyWindowBackground(windowStage)
       }
     } catch (error) { console.error('初始化应用窗口失败') }
   }
