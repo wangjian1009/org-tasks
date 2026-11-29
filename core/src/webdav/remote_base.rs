@@ -56,6 +56,7 @@ pub(crate) struct Update {
 
 pub(crate) struct Store {
     index: Index,
+    origin: String,
     original: Option<Vec<u8>>,
     remote: Snapshot,
     ancestor: Snapshot,
@@ -166,11 +167,8 @@ pub(crate) async fn remote_versions(
     origin: &str,
 ) -> Result<Option<BTreeMap<String, RemoteFileVersion>>, CoreError> {
     let (original, index) = read_index_with_repair(root, false).await?;
-    if original.is_none() {
+    if original.is_none() || index.origin != origin {
         return Ok(None);
-    }
-    if index.origin != origin {
-        return Err(CoreError::InvalidState("仓库远端地址或账号已改变，不能继续使用原远端基线"));
     }
     Ok(Some(index.entries.into_iter()
         .filter(|(_, entry)| entry.hash.is_some())
@@ -264,23 +262,14 @@ async fn load_snapshot(
 
 impl Store {
     pub async fn load(root: &Path, origin: &str) -> Result<Self, CoreError> {
-        let (original, mut index) = read_index(root).await?;
-        if original.is_some() && index.origin != origin {
-            return Err(CoreError::InvalidState(
-                "仓库远端地址或账号已改变，不能继续使用原远端基线",
-            ));
-        }
-        index.origin = origin.into();
+        let (original, index) = read_index(root).await?;
         let (remote, ancestor) = if original.is_some() {
-            let id = index
-                .generation
-                .as_ref()
-                .ok_or_else(|| invalid("远端基线缺少当前目录"))?;
-            let value = manifest(root, id, origin).await?;
-            if value.entries != index.entries {
-                return Err(invalid("远端基线索引与清单不一致"));
-            }
-            let remote = load_snapshot(root, Some(id.clone()), value.entries).await?;
+            // 远端版本只在原来源内有效。本地合并祖先仍用于计算本机差异。
+            let remote = if index.origin == origin {
+                load_snapshot(root, index.generation.clone(), index.entries.clone()).await?
+            } else {
+                Snapshot::default()
+            };
             let local = index
                 .local
                 .as_ref()
@@ -288,7 +277,7 @@ impl Store {
             let ancestor = if Some(local) == remote.id.as_ref() {
                 remote.clone()
             } else {
-                let value = manifest(root, local, origin).await?;
+                let value = manifest(root, local, &index.origin).await?;
                 load_snapshot(root, Some(local.clone()), value.entries).await?
             };
             (remote, ancestor)
@@ -297,6 +286,7 @@ impl Store {
         };
         Ok(Self {
             index,
+            origin: origin.into(),
             original,
             remote,
             ancestor,
@@ -371,7 +361,8 @@ impl Store {
             );
             next.contents.insert(update.path, update.bytes);
         }
-        if next.entries == source.entries && source.id.is_some() {
+        // 远端切换时为本地祖先生成匹配新索引的清单，正文继续复用不可变的旧代。
+        if next.entries == source.entries && source.id.is_some() && self.index.origin == self.origin {
             return Ok(source.clone());
         }
         if self.remote.id.is_some()
@@ -432,7 +423,7 @@ impl Store {
         }
         let value = Manifest {
             version: 1,
-            origin: self.index.origin.clone(),
+            origin: self.origin.clone(),
             entries: next.entries.clone(),
         };
         let manifest_path = format!("{directory}/manifest.json");
@@ -462,7 +453,7 @@ impl Store {
         let index = Index {
             repo_id: self.index.repo_id.clone(),
             version: 2,
-            origin: self.index.origin.clone(),
+            origin: self.origin.clone(),
             generation: remote.id.clone(),
             local: ancestor.id.clone(),
             entries: remote.entries.clone(),
@@ -523,7 +514,7 @@ impl Store {
             if !entry.file_type().await.map_err(io)?.is_dir() {
                 return Err(invalid("基线目录类型无效"));
             }
-            if self.remote.id.as_ref() != Some(&name) && self.ancestor.id.as_ref() != Some(&name) {
+            if self.index.generation.as_ref() != Some(&name) && self.index.local.as_ref() != Some(&name) {
                 fs::remove_dir_all(entry.path()).await.map_err(io)?;
             }
         }
@@ -664,6 +655,41 @@ mod tests {
             root.join(generation_path(reopened.ancestor.id.as_ref().unwrap()).unwrap())
                 .exists()
         );
+        fs::remove_dir_all(root).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn switching_origin_preserves_published_references_and_the_unapplied_ancestor() {
+        let (_, root) = repository().await;
+        let mut previous = Store::load(&root, "previous").await.unwrap();
+        let first = previous
+            .prepare_remote(&root, vec![update("a.org", Some("A"))])
+            .await.unwrap();
+        previous.publish(&root, first).await.unwrap();
+        apply(&previous, &root, &["a.org"]).await;
+        let mut previous = Store::load(&root, "previous").await.unwrap();
+        let latest = previous
+            .prepare_remote(&root, vec![update("a.org", Some("old remote edit"))])
+            .await.unwrap();
+        previous.publish(&root, latest).await.unwrap();
+
+        let mut next = Store::load(&root, "next").await.unwrap();
+        assert!(next.version("a.org").is_none());
+        next.cleanup(&root).await.unwrap();
+        // 下载中断时，磁盘索引所指向的两代仍可供原来源恢复。
+        let reopened = Store::load(&root, "previous").await.unwrap();
+        assert_eq!(reopened.remote.contents, previous.remote.contents);
+        assert_eq!(reopened.ancestor.contents, previous.ancestor.contents);
+
+        let latest = next
+            .prepare_remote(&root, vec![update("a.org", Some("new remote edit"))])
+            .await.unwrap();
+        next.publish(&root, latest).await.unwrap();
+        // 新远端已发布但本地还未提交，重启仍从原祖先计算本机差异。
+        let reopened = Store::load(&root, "next").await.unwrap();
+        assert_eq!(reopened.ancestor.contents, previous.ancestor.contents);
+        assert_eq!(reopened.remote_state("a.org").unwrap().as_deref(), Some(b"new remote edit".as_slice()));
+        assert!(remote_versions(&root, "previous").await.unwrap().is_none());
         fs::remove_dir_all(root).await.unwrap();
     }
 

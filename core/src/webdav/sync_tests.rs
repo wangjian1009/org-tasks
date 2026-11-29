@@ -371,7 +371,7 @@ async fn remote_change_check_ignores_confirmed_tombstones_but_detects_reappearan
 }
 
 #[tokio::test]
-async fn remote_change_check_propagates_listing_origin_and_baseline_failures_without_writes() {
+async fn remote_change_check_reports_an_unknown_new_origin_and_propagates_failures_without_writes() {
     let (mut repo, root) = repo().await;
     let (policy, state, worker) = server(&[("a.org", b"* TODO Task\n")]).await;
     sync(&mut repo, &policy, 1).await;
@@ -381,7 +381,14 @@ async fn remote_change_check_propagates_listing_origin_and_baseline_failures_wit
     assert!(check_remote_changes(&policy, &repo, &options).await.is_err());
     state.lock().unwrap().invalid_listing = false;
     let other = WebDavSyncPolicy::new(policy.endpoint.clone(), "other".into(), "password".into()).unwrap();
-    assert!(check_remote_changes(&other, &repo, &options).await.is_err());
+    state.lock().unwrap().requests.clear();
+    assert_eq!(
+        other.check_remote_changes(&crate::RemoteCheckContext {
+            repo: &repo, excluded_directories: &options.excluded_directories,
+        }).await.unwrap(),
+        crate::RemoteChangeState::Unknown,
+    );
+    assert!(state.lock().unwrap().requests.is_empty());
     assert_eq!(disk_snapshot(&root), before);
     for path in ["current.json", "current.backup.json"] {
         tokio::fs::write(root.join(".sync/remote_base").join(path), b"invalid").await.unwrap();
@@ -2117,23 +2124,56 @@ async fn changed_remote_during_backup_is_retryable_without_an_unresolvable_confl
 }
 
 #[tokio::test]
-async fn remote_base_is_bound_to_remote_origin_and_detects_missing_cached_content() {
+async fn changing_remote_downloads_every_file_before_applying_local_changes() {
+    let (mut repo, root) = repo().await;
+    let base = b"* TODO Local task\n* TODO Remote task\nold\n";
+    let local = b"* DONE Local task\n* TODO Remote task\nold\n";
+    let remote = b"* TODO Local task\n* TODO Remote task\nnew\n";
+    let merged = b"* DONE Local task\n* TODO Remote task\nnew\n";
+    let (previous, _, previous_worker) = server(&[("a.org", base), ("b.org", b"* B\n")]).await;
+    assert_eq!(sync(&mut repo, &previous, 1).await.result, Some(OrgRepoSyncResult::Succeeded));
+    tokio::fs::write(root.join("a.org"), local).await.unwrap();
+    let before = baseline_index(&root).await;
+
+    // 两个服务返回相同的 ETag 和长度，旧缓存仍不能充当新服务的正文。
+    let (next, state, worker) = server(&[("a.org", remote), ("b.org", b"* B\n")]).await;
+    state.lock().unwrap().reject_get.insert("b.org".into());
+    assert_eq!(sync(&mut repo, &next, 2).await.result, Some(OrgRepoSyncResult::Failed));
+    assert_eq!(baseline_index(&root).await, before);
+    assert_eq!(tokio::fs::read(root.join("a.org")).await.unwrap(), local);
+    {
+        let mut dav = state.lock().unwrap();
+        assert!(dav.requests.iter().all(|r| r.starts_with("PROPFIND ") || r.starts_with("GET ")));
+        assert_eq!(dav.files["a.org"].data, remote);
+        dav.reject_get.clear();
+        dav.requests.clear();
+    }
+
+    assert_eq!(sync(&mut repo, &next, 3).await.result, Some(OrgRepoSyncResult::Succeeded));
+    {
+        let dav = state.lock().unwrap();
+        let downloads: Vec<_> = dav.requests.iter().filter(|r| r.starts_with("GET ")).collect();
+        let first_write = dav.requests.iter().position(|r| r.starts_with("PUT ")).unwrap();
+        assert!(downloads[0].starts_with("GET /org/a.org "));
+        assert!(downloads[1].starts_with("GET /org/b.org "));
+        assert_eq!(downloads.len(), 2);
+        assert_eq!(dav.requests[..first_write].iter().filter(|r| r.starts_with("GET ")).count(), 2);
+        assert_eq!(dav.files["a.org"].data, merged);
+    }
+    assert_eq!(tokio::fs::read(root.join("a.org")).await.unwrap(), merged);
+    assert_eq!(baseline_source(&root, "a.org", true).await.as_deref(), Some(merged.as_slice()));
+    assert_eq!(baseline_index(&root).await["origin"], next.origin());
+    assert_eq!(sync(&mut repo, &next, 4).await.result, Some(OrgRepoSyncResult::Succeeded));
+    previous_worker.abort();
+    worker.abort();
+    tokio::fs::remove_dir_all(root).await.unwrap();
+}
+
+#[tokio::test]
+async fn remote_base_detects_missing_cached_content() {
     let (mut repo, root) = repo().await;
     let (policy, state, worker) = server(&[("a.org", b"* Base\n")]).await;
     sync(&mut repo, &policy, 1).await;
-    let (other, _, second_worker) = server(&[("a.org", b"* Other\n")]).await;
-    let before = tokio::fs::read(root.join("a.org")).await.unwrap();
-    assert!(
-        repo.sync_at(
-            &other,
-            2,
-            &SyncCancellation::default(),
-            &SyncProgressReporter::default()
-        )
-        .await
-        .is_err()
-    );
-    assert_eq!(tokio::fs::read(root.join("a.org")).await.unwrap(), before);
     let index: serde_json::Value = serde_json::from_slice(
         &tokio::fs::read(root.join(".sync/remote_base/current.json"))
             .await
@@ -2148,7 +2188,7 @@ async fn remote_base_is_bound_to_remote_origin_and_detects_missing_cached_conten
     assert!(
         repo.sync_at(
             &policy,
-            3,
+            2,
             &SyncCancellation::default(),
             &SyncProgressReporter::default()
         )
@@ -2161,7 +2201,6 @@ async fn remote_base_is_bound_to_remote_origin_and_detects_missing_cached_conten
             .all(|r| !r.starts_with("PUT") && !r.starts_with("DELETE"))
     );
     worker.abort();
-    second_worker.abort();
     tokio::fs::remove_dir_all(root).await.unwrap();
 }
 
