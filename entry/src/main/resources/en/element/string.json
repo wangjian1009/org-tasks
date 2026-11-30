@@ -2421,6 +2421,10 @@
       "value": "%1$s: More"
     },
     {
+      "name": "text_more_2",
+      "value": "More"
+    },
+    {
       "name": "text_more_document_operations",
       "value": "More Document Operations"
     },
@@ -3525,10 +3529,6 @@
       "value": "Repository created, sync not completed: %1$s"
     },
     {
-      "name": "text_repository_id_cannot_be_empty",
-      "value": "Repository ID cannot be empty"
-    },
-    {
       "name": "text_repository_management",
       "value": "Repository management"
     },
@@ -4366,7 +4366,7 @@
     },
     {
       "name": "text_the_application_settings_and_repository_configuration_will",
-      "value": "The application settings and repository configuration will be emptied. Local directories and files will be kept to open the previous backup to reload the repository."
+      "value": "The application returns to its initial state: all settings and the repository configuration are cleared, and repository folders with their Org files inside the app sandbox are deleted. External folders are only unregistered and their files are kept. WebDAV passwords stay in the system keychain; add the same server and account again to resume syncing."
     },
     {
       "name": "text_the_calendar_event_marker_is_invalid_existing",

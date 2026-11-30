@@ -10,6 +10,8 @@ import { decodeConfigurationYaml, encodeConfigurationYaml, defaultTodoSettings,
 import { AppConfig, AppLinkAssociation, DEFAULT_CONFIG, RepoConfig } from '../models/OrgTask'
 import { isSystemRepository, SYSTEM_REPOSITORY_ID } from '../models/SystemRepository'
 import { AppConfigService, validateEntryFile } from './AppConfigService'
+import { SystemRepositoryService } from './SystemRepositoryService'
+import { forgetOnboarding } from './OnboardingService'
 import { localDate, repositoryLabel } from '../ui/Theme'
 import { RegionOrder } from '../ui/RegionOrderPresentation'
 import { REGION_ORDER_KEY, RegionOrderService, validRegionOrder } from './RegionOrderService'
@@ -70,6 +72,16 @@ export interface ConfigDocument {
 interface ImportPlan {
   config: AppConfig
   warnings: string[]
+}
+
+interface EntryTarget {
+  file: string
+  repoId: string
+}
+
+// 启用同步的仓库不进入备份，其文件入口绑定一并留空，导入后重新绑定。
+function exportedTarget(file: string, repoId: string, ids: Set<string>): EntryTarget {
+  return ids.has(repoId) ? { file, repoId } : { file: '', repoId: '' }
 }
 
 function checkSize(text: string): void {
@@ -177,7 +189,11 @@ export class ConfigTransfer {
 
   static async exportText(context: Context): Promise<string> {
     const config = await AppConfigService.load(context, false)
-    const repos = config.repos.filter(repo => !isSystemRepository(repo)).map(exportRepository)
+    const exported = config.repos.filter(repo => !isSystemRepository(repo) && !repo.webdavEnabled).map(exportRepository)
+    const ids = new Set(exported.map((repo: TransferRepository): string => repo.id))
+    const inbox = exportedTarget(config.inboxFile, config.inboxRepoId, ids)
+    const someday = exportedTarget(config.somedayFile, config.somedayRepoId, ids)
+    const memo = exportedTarget(config.memoFile, config.memoRepoId, ids)
     const prefs: BackupPreferences = {
       reminders: await TaskReminderSettings.load(context),
       trashRetentionDays: await TrashSettingsService.retentionDays(context),
@@ -185,9 +201,9 @@ export class ConfigTransfer {
       regionOrder: await RegionOrderService.load(context)
     }
     const document: ConfigDocument = { format: FORMAT, version: VERSION, settings: {
-      repos, inboxFile: config.inboxFile, inboxRepoId: config.inboxRepoId,
-      somedayFile: config.somedayFile, somedayRepoId: config.somedayRepoId,
-      memoFile: config.memoFile, memoRepoId: config.memoRepoId, calendarName: config.calendarName,
+      repos: exported, inboxFile: inbox.file, inboxRepoId: inbox.repoId,
+      somedayFile: someday.file, somedayRepoId: someday.repoId,
+      memoFile: memo.file, memoRepoId: memo.repoId, calendarName: config.calendarName,
       todoDefaults: config.todoDefaults, coreSettings: config.coreSettings, fileDisplayMode: config.fileDisplayMode,
       preferences: prefs
     } }
@@ -196,11 +212,17 @@ export class ConfigTransfer {
     return encoded
   }
 
-  // 打包应用配置与全部仓库的 Org 文件；仓库与文件清单由 Core 扫描，宿主只提供输出路径。
+  // 打包应用配置与未启用同步仓库的 Org 文件；仓库与文件清单由 Core 扫描，宿主提供输出路径与排除的仓库。
   static async packBackup(context: Context, outputPath: string): Promise<CoreBackupPackResult> {
     const config = await AppConfigService.load(context, false)
     const workspace = await NativeCoreService.workspaceFor(config.repos, config.todoDefaults, config.coreSettings)
-    return await workspace.backupPack(await ConfigTransfer.exportText(context), outputPath)
+    const syncedRoots = new Set(config.repos.filter((repo: RepoConfig): boolean => repo.webdavEnabled)
+      .map((repo: RepoConfig): string => repo.rootDirectory))
+    const excluded: string[] = []
+    for (const repo of await workspace.repos()) {
+      if (syncedRoots.has(repo.rootDirectory)) excluded.push(repo.id)
+    }
+    return await workspace.backupPack(await ConfigTransfer.exportText(context), outputPath, excluded)
   }
 
   // 解包备份：Org 文件由 Core 写回记录的仓库目录，配置写入应用设置后返回待处理提示。
@@ -216,6 +238,7 @@ export class ConfigTransfer {
     return warnings
   }
 
+  // 重置回到初始状态：删除沙箱内仓库目录、注销全部仓库并恢复默认配置；外部目录只解除登记，密码箱凭据保留。
   static reset(context: Context): Promise<void> {
     const defaults: BackupPreferences = {
       reminders: { enabled: false, eventDurationMinutes: DEFAULT_EVENT_DURATION_MINUTES },
@@ -223,7 +246,16 @@ export class ConfigTransfer {
     }
     return ConfigTransfer.writeConfiguration(context, defaults, async (current: AppConfig): Promise<AppConfig> => {
       const todoDefaults = await defaultTodoSettings()
-      const repos = current.repos.filter(repo => isSystemRepository(repo))
+      const sandbox = context.filesDir + '/'
+      const roots: string[] = []
+      for (const repo of current.repos) {
+        if (repo.rootDirectory.startsWith(sandbox)) roots.push(repo.rootDirectory)
+      }
+      await NativeCoreService.resetWorkspace(roots)
+      // 系统仓库目录随重置删除，重建目录与废纸篓模板后再登记，新手引导文件由下次启动补齐。
+      SystemRepositoryService.invalidate()
+      await forgetOnboarding(context)
+      const repos = [await SystemRepositoryService.ensure(context)]
       await NativeCoreService.workspaceFor(repos, todoDefaults, DEFAULT_CONFIG.coreSettings)
       return { repos, todoDefaults, coreSettings: DEFAULT_CONFIG.coreSettings,
         inboxFile: '', inboxRepoId: '', somedayFile: '', somedayRepoId: '', memoFile: '', memoRepoId: '',
@@ -245,7 +277,7 @@ export class ConfigTransfer {
           eventDurationMinutes: prefs.reminders.eventDurationMinutes })
       }
       try {
-        await AppConfigService.restore(context, configuration, values, reset)
+        await AppConfigService.restore(context, configuration, values)
       } catch (error) {
         if (previousReminder) await TaskReminderSettings.save(context, { enabled: previousReminder.enabled,
           eventDurationMinutes: previousReminder.eventDurationMinutes })
@@ -288,7 +320,7 @@ export class ConfigTransfer {
       const availableId = /^[a-zA-Z0-9_-]{1,64}$/.test(imported.id) && !repos.some(item => item.id === imported.id)
       if ((existing?.id === imported.id && !existing.webdavUrl) || (!existing && availableId)) {
         if (imported.webdavUrl) {
-          restored.webdavPassword = await CredentialService.passwordForRestore(imported.id, restored)
+          restored.webdavPassword = await CredentialService.passwordFor(imported.webdavUrl, imported.webdavUsername)
         }
         if (!existing && (restored.webdavPassword || restored.rootDirectory === context.filesDir + '/repositories/' + imported.id)) {
           restored.id = imported.id

@@ -51,9 +51,9 @@ N-API 对象继续按既有引用计数保持会话存活。最后一个引用�
 
 * 备份打包与恢复
 
-~Workspace.backupPack(configYaml, outputPath)~ 在独占命令屏障内调用 Core 的 ~backup_pack~ ，把宿主生成的配置 YAML 与 workspace 上全部已配置仓库（含系统仓库）的 Org 文件写入 ~outputPath~ 指定的 zip，返回 ~BackupPackResult~ 的 ~fileCount~ 与 ~totalBytes~ 。 ~unpackBackup(zipPath)~ 是独立 native 函数，不依赖 Workspace，在 worker 中调用 Core 的 ~backup_unpack~ ，把 Org 文件写回包内清单记录的仓库目录，并原样返回配置 YAML 文本。
+~Workspace.backupPack(configYaml, outputPath, excludedRepositoryIds)~ 在独占命令屏障内调用 Core 的 ~backup_pack~ ，把宿主生成的配置 YAML 与 workspace 上已配置仓库（含系统仓库）的 Org 文件写入 ~outputPath~ 指定的 zip，返回 ~BackupPackResult~ 的 ~fileCount~ 与 ~totalBytes~ ； ~excludedRepositoryIds~ 是仓库 ID 的 JSON 数组文本，列入的仓库整体不进入备份包。 ~Workspace.resetWorkspace(rootDirectories)~ 复用同一 worker 通道调用 Core 的 ~reset_workspace~ ， ~rootDirectories~ 同样是 JSON 数组文本，删除给定根目录并注销全部仓库与同步绑定，成功后 Promise 以 undefined 完成。 ~unpackBackup(zipPath)~ 是独立 native 函数，不依赖 Workspace，在 worker 中调用 Core 的 ~backup_unpack~ ，把 Org 文件写回包内清单记录的仓库目录，并原样返回配置 YAML 文本。
 
-bridge 只传递路径与文本，不编组文件字节，也不解释备份内容：仓库集合、文件清单与路径校验全部由 Core 完成。 ~unpackBackup~ 的返回值是 YAML 原文而非 JSON，C++ 不做结构化编组；解析、校验与写入 Preferences 由 ArkTS 完成。系统文件选择器只授予 URI，宿主先把文件复制到应用缓存，再把缓存路径交给 Core。备份包结构、配置字段与导入流程见 [[file:配置项设计.org::*配置备份与恢复][配置项设计]]，Core 签名与错误边界见 [[file:../core/接口文档.org::*备份打包与恢复][接口文档]]。
+bridge 只传递路径与文本，不编组文件字节，也不解释备份内容：仓库集合、文件清单与路径校验全部由 Core 完成。排除清单与根目录清单以 JSON 数组文本跨 ABI，C++ 原样透传，由 Rust 解析，非法数组返回 ~InvalidInput~ 。 ~unpackBackup~ 的返回值是 YAML 原文而非 JSON，C++ 不做结构化编组；解析、校验与写入 Preferences 由 ArkTS 完成。重置同样只处理目录与登记，Core 不读取配置文件，清空与重建配置由 ArkTS 完成。系统文件选择器只授予 URI，宿主先把文件复制到应用缓存，再把缓存路径交给 Core。备份包结构、配置字段与导入流程见 [[file:配置项设计.org::*配置备份与恢复][配置项设计]]，Core 签名与错误边界见 [[file:../core/接口文档.org::*备份打包与恢复][接口文档]]。
 
 * 公开接口
 
@@ -74,7 +74,8 @@ class Workspace {
   setTodoDefaults(settings: string): Promise<void>
   repos(): Promise<Repo[]>
   addRepo(rootDirectory: string): Promise<Repo>
-  backupPack(configYaml: string, outputPath: string): Promise<BackupPackResult>
+  backupPack(configYaml: string, outputPath: string, excludedRepositoryIds: string): Promise<BackupPackResult>
+  resetWorkspace(rootDirectories: string): Promise<void>
   removeRepo(rootDirectory: string): Promise<void>
   validateRepository(rootDirectory: string): Promise<void>
   query(queries: CoreQuery[]): Promise<CoreQueryResult[]>
@@ -180,7 +181,8 @@ function unpackBackup(zipPath: string): Promise<string>
 | ~OrgWorkspace.sync_repos~ | ~workspace.syncRepos~ | 显式传入仓库 ID 列表、本轮原因及可选的 ~trashFile: OrgFileRef~ ，逐仓库返回结果。Harmony 使用系统仓库的 Core ID 和废纸篓相对路径组装此参数，开始时间由 Core 生成。 |
 | ~OrgWorkspace.query(&[CoreQuery])~ | ~workspace.query(queries)~ | 结构化请求数组在一次 worker 调用中透传 Core，按输入顺序返回任务及分类统计数组。 |
 | ~OrgWorkspace.set_todo_defaults(TodoConfig)~ | ~workspace.setTodoDefaults(settings)~ | 宿主编辑 Org 设置文本，Rust 构造 ~TodoConfig~ 。 |
-| ~OrgWorkspace.backup_pack~ | ~await workspace.backupPack(configYaml, outputPath)~ | Core 扫描全部已配置仓库并写入 zip；bridge 只传路径与配置文本，返回 ~fileCount~ 与 ~totalBytes~ 。 |
+| ~OrgWorkspace.backup_pack~ | ~await workspace.backupPack(configYaml, outputPath, excludedRepositoryIds)~ | Core 扫描未排除的已配置仓库并写入 zip；bridge 只传路径、配置文本与 JSON 数组的排除清单，返回 ~fileCount~ 与 ~totalBytes~ 。 |
+| ~OrgWorkspace.reset_workspace~ | ~await workspace.resetWorkspace(rootDirectories)~ | JSON 数组文本传入待删除根目录；Core 删除目录并注销全部仓库与同步绑定，bridge 只返回成功或错误，不解析配置文件。 |
 | ~backup_unpack~ | ~await unpackBackup(zipPath)~ | 独立 native 函数，不依赖 Workspace；Org 文件由 Core 写回清单记录的目录，返回 YAML 原文，C++ 不做 JSON 编组。 |
 | ~OrgRepo.load()~ | ~repo.load()~ | 仅恢复稳定 ID；Core 原泛型返回类型保留为空集合，TS 只等待完成。 |
 | ~OrgRepo.load::<WebDavSyncPolicy>()~ 与 ~sync_history_summaries~ | ~await repo.history()~ | Core 从仓库 ~.sync/history~ 恢复已完成记录并生成执行结果、传输方向与冲突处理摘要；bridge 只编组字段，ArkTS 不读取控制目录。 |

@@ -51,7 +51,9 @@ extern "C" char* org_tasks_harmony_repo_history_detail(uint64_t workspace_handle
 extern "C" char* org_tasks_harmony_repo_full_path(uint64_t handle, const char* root);
 extern "C" char* org_tasks_harmony_repo_id(uint64_t workspace_handle, const char* root_directory);
 extern "C" char* org_tasks_harmony_workspace_query(uint64_t handle, const char* query_json);
-extern "C" char* org_tasks_harmony_workspace_backup_pack(uint64_t handle, const char* config_yaml, const char* output_path);
+extern "C" char* org_tasks_harmony_workspace_backup_pack(uint64_t handle, const char* config_yaml, const char* output_path,
+                                                         const char* excluded_repository_ids);
+extern "C" int32_t org_tasks_harmony_workspace_reset(uint64_t handle, const char* root_directories);
 extern "C" char* org_tasks_harmony_backup_unpack(const char* zip_path);
 #ifdef ORG_TASKS_LOKI_PRIVATE
 extern "C" char* org_tasks_harmony_workspace_start_http_server(uint64_t handle, uint16_t port, uint64_t monitor);
@@ -180,7 +182,9 @@ struct WorkspaceStringWork {
     bool normalize_sync_options = false;
     bool backup_pack = false;
     bool backup_unpack = false;
+    bool workspace_reset = false;
     std::string backup_output;
+    std::string backup_excluded;
     napi_ref owner = nullptr;
     uint64_t handle = 0;
     std::string expression;
@@ -1041,9 +1045,11 @@ void ExecuteWorkspaceString(napi_env, void* data)
 
     } else if (work->backup_pack) {
         work->response = TakeRustString(org_tasks_harmony_workspace_backup_pack(
-            work->handle, work->expression.c_str(), work->backup_output.c_str()));
+            work->handle, work->expression.c_str(), work->backup_output.c_str(), work->backup_excluded.c_str()));
     } else if (work->backup_unpack) {
         work->response = TakeRustString(org_tasks_harmony_backup_unpack(work->expression.c_str()));
+    } else if (work->workspace_reset) {
+        if (org_tasks_harmony_workspace_reset(work->handle, work->expression.c_str()) == 0) work->response = "{}";
     } else if (work->validate_configuration) {
         work->response = TakeRustString(org_tasks_harmony_validate_configuration(work->expression.c_str()));
     } else if (work->configuration_yaml != ConfigurationYaml::None) {
@@ -1126,7 +1132,7 @@ void CompleteWorkspaceString(napi_env env, napi_status status, void* data)
                 work->subscription_id = 0;
             }
             napi_resolve_deferred(env, work->deferred, result);
-        } else if (work->todo_defaults || work->set_settings || work->validate_repository) {
+        } else if (work->todo_defaults || work->set_settings || work->validate_repository || work->workspace_reset) {
             napi_get_undefined(env, &result);
             napi_resolve_deferred(env, work->deferred, result);
         } else if (work->backup_unpack) {
@@ -2032,18 +2038,35 @@ napi_value WorkspaceConfigureRepositoryRoots(napi_env env, napi_callback_info in
 
 napi_value WorkspaceBackupPack(napi_env env, napi_callback_info info)
 {
-    size_t argc = 2; napi_value args[2] = {nullptr, nullptr}, self; WorkspaceWrap* workspace = nullptr;
-    std::string config_yaml, output_path;
-    if (napi_get_cb_info(env, info, &argc, args, &self, nullptr) != napi_ok || argc != 2 ||
+    size_t argc = 3; napi_value args[3] = {nullptr, nullptr, nullptr}, self; WorkspaceWrap* workspace = nullptr;
+    std::string config_yaml, output_path, excluded;
+    if (napi_get_cb_info(env, info, &argc, args, &self, nullptr) != napi_ok || argc != 3 ||
         !ReadString(env, args[0], &config_yaml) || !ReadString(env, args[1], &output_path) ||
+        !ReadString(env, args[2], &excluded) ||
         config_yaml.find('\0') != std::string::npos || output_path.find('\0') != std::string::npos ||
+        excluded.find('\0') != std::string::npos ||
         napi_unwrap(env, self, reinterpret_cast<void**>(&workspace)) != napi_ok || workspace == nullptr) {
         napi_throw_error(env, nullptr, "备份打包参数无效"); return nullptr;
     }
     auto* work = new WorkspaceStringWork();
     work->handle = workspace->handle; work->backup_pack = true;
     work->expression = std::move(config_yaml); work->backup_output = std::move(output_path);
+    work->backup_excluded = std::move(excluded);
     return QueueWorkspaceString(env, work, "OrgTasksBackupPack", self);
+}
+
+napi_value WorkspaceReset(napi_env env, napi_callback_info info)
+{
+    size_t argc = 1; napi_value args[1] = {nullptr}, self; WorkspaceWrap* workspace = nullptr;
+    std::string root_directories;
+    if (napi_get_cb_info(env, info, &argc, args, &self, nullptr) != napi_ok || argc != 1 ||
+        !ReadString(env, args[0], &root_directories) || root_directories.find('\0') != std::string::npos ||
+        napi_unwrap(env, self, reinterpret_cast<void**>(&workspace)) != napi_ok || workspace == nullptr) {
+        napi_throw_error(env, nullptr, "工作区重置参数无效"); return nullptr;
+    }
+    auto* work = new WorkspaceStringWork();
+    work->handle = workspace->handle; work->workspace_reset = true; work->expression = std::move(root_directories);
+    return QueueWorkspaceString(env, work, "OrgTasksWorkspaceReset", self);
 }
 
 napi_value UnpackBackup(napi_env env, napi_callback_info info)
@@ -2640,6 +2663,7 @@ static napi_value Init(napi_env env, napi_value exports)
         {"validateRepository", nullptr, WorkspaceValidateRepository, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"configureRepositoryRoots", nullptr, WorkspaceConfigureRepositoryRoots, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"backupPack", nullptr, WorkspaceBackupPack, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"resetWorkspace", nullptr, WorkspaceReset, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"refileTargets", nullptr, WorkspaceRefileTargets, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"executeTaskOperations", nullptr, WorkspaceExecuteTaskOperations, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"taskMergeOperations", nullptr, WorkspaceTaskMergeOperations, nullptr, nullptr, nullptr, napi_default, nullptr},

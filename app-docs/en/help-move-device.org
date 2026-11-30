@@ -9,32 +9,32 @@
 :PROPERTIES:
 :CUSTOM_ID: backup
 :END:
-1. Open Settings → Backup.
+1. Open Settings → More → Backup.
 
 2. If you have local changes that have not been synced yet, a confirmation appears. Confirm to continue.
 
 3. Choose File to save the backup, or choose Share to send it to the new phone.
 
-   The backup is a single ~.zip~ archive that holds your app settings and the Org files of every repository.
+   The backup is a single ~.zip~ archive that holds your app settings and the Org files of your local repositories.
 
 #+begin_quote
 *What the backup contains*
 
 - App settings such as repositories, Inbox, Someday, Memo, and TODO states
-- The Org files of all your repositories, exactly as they are
+- The Org files of every repository that does not sync, exactly as they are
 
-WebDAV passwords are not included. Enter them again on the new phone.
+Repositories that sync over WebDAV keep their content on the server, so neither their settings nor their files are written to the backup. WebDAV passwords are not included either.
 #+end_quote
 
 * Restore on the new phone
 :PROPERTIES:
 :CUSTOM_ID: restore
 :END:
-1. Open Settings → Import and select the backup. You can also open it with Org Tasks from the system file manager.
+1. Open Settings → More → Import and select the backup. You can also open it with Org Tasks from the system file manager.
 
 2. If this phone already has settings and files, an overwrite confirmation appears. After you confirm, the settings and Org files in the backup are restored to their recorded locations.
 
-3. For each WebDAV repository, enter the password again on the new phone. Once the password is verified, sync starts automatically and pulls the latest files from the server.
+3. Add each WebDAV repository again on the new phone: enter the server address and username, then the password. Saving starts sync automatically and pulls the latest files from the server. On the same phone, passwords stay in the system keychain, so they are filled in for you after a reinstall or a settings reset.
 
 4. Grant calendar permission again on this device if you use task reminders.
 

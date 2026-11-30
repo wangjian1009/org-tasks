@@ -6,6 +6,7 @@ import { PageQueryService } from '../services/PageQueryService'
 import { defaultSyncOptions, SyncOptions as NativeSyncOptions } from 'liborg_tasks_harmony.so'
 import { AppConfig, DEFAULT_CONFIG, RepoConfig } from '../models/OrgTask'
 import { AppConfigService } from '../services/AppConfigService'
+import { CredentialService } from '../services/CredentialService'
 import { RepositorySetupService } from '../services/RepositorySetupService'
 import { RepositorySyncService, SyncStartPolicy } from '../services/RepositorySyncService'
 import { CoreBridgeError, coreErrorMessage, CoreWebDavSyncPolicy, NativeCoreService, RepositorySyncSource } from '../services/NativeCoreService'
@@ -31,6 +32,7 @@ struct RepositorySettings {
   @State webdavUrl: string = ''
   @State webdavUsername: string = ''
   @State webdavPassword: string = ''
+  @State passwordStored: boolean = false
   @State excludedDirectoriesText: string = ''
   @State saving: boolean = false
   @State deleting: boolean = false
@@ -50,6 +52,7 @@ struct RepositorySettings {
   @State cleanupPending: boolean = false
   @State originalDraft: string = ''
   private loaded: boolean = false
+  private passwordLookup: number = 0
 
   private stopExternalGuard: (() => void) | undefined = undefined
   onPageShow(): void {
@@ -92,6 +95,20 @@ struct RepositorySettings {
   clearTestResult() {
     this.testMessage = ''
     this.testSucceeded = false
+  }
+
+  // 同一服务器与账号的密码保存在系统密码箱；账号填好后自动取回，重装或重置后无需重新输入。
+  private async applyStoredPassword(): Promise<void> {
+    const url = this.webdavUrl.trim()
+    const username = this.webdavUsername.trim()
+    const lookup = ++this.passwordLookup
+    if (!url || !username || this.loading || !this.loaded) return
+    if (this.webdavPassword && !this.passwordStored) return
+    let stored = ''
+    try { stored = await CredentialService.passwordFor(url, username) } catch (_) { return }
+    if (lookup !== this.passwordLookup || stored === this.webdavPassword) return
+    this.webdavPassword = stored
+    this.passwordStored = !!stored
   }
 
   changeSyncMethod(enabled: boolean): void {
@@ -150,6 +167,7 @@ struct RepositorySettings {
       this.webdavUrl = repo.webdavUrl
       this.webdavUsername = repo.webdavUsername
       this.webdavPassword = repo.webdavPassword
+      this.passwordStored = !!repo.webdavPassword
       this.cleanupPending = !!repo.webdavCleanupPending
       this.excludedDirectoriesText = repo.excludedDirectories.join(', ')
       if (!existing) {
@@ -293,6 +311,8 @@ struct RepositorySettings {
           const repository = config.repos.find(item => item.id === this.repoId)
           if (!repository || repository.rootDirectory !== expectedRoot) throw new Error(localizedText($r('app.string.text_reopen_repository_configuration_please')))
           if (!repository.webdavEnabled) return
+          // 停用同步时删除该服务器与账号的密码箱记录，与移除仓库的处理一致。
+          await CredentialService.clearWebDavPassword(repository.webdavUrl, repository.webdavUsername, repository.id)
           repository.name = this.name.trim()
           repository.webdavEnabled = false
           repository.webdavUrl = ''
@@ -426,11 +446,11 @@ struct RepositorySettings {
               if (this.webdavEnabled) {
                 SettingsGroup({ title: localizedText($r('app.string.text_webdav_connection')), detail: localizedText($r('app.string.text_tests_the_connection_to_verify_authentication_and')) }) {
                   SettingsField({ title: localizedText($r('app.string.text_server_address')), text: this.webdavUrl, placeholder: 'https://dav.example.com/org/',
-                    changed: (value: string): void => { this.webdavUrl = value; this.clearTestResult() } })
+                    changed: (value: string): void => { this.webdavUrl = value; this.clearTestResult(); this.applyStoredPassword() } })
                   SettingsField({ title: localizedText($r('app.string.text_username')), text: this.webdavUsername, placeholder: localizedText($r('app.string.text_webdav_username')),
-                    changed: (value: string): void => { this.webdavUsername = value; this.clearTestResult() } })
+                    changed: (value: string): void => { this.webdavUsername = value; this.clearTestResult(); this.applyStoredPassword() } })
                   SettingsField({ title: localizedText($r('app.string.text_password_or_application_of_a_specific_password')), text: this.webdavPassword, placeholder: localizedText($r('app.string.text_webdav_password')), password: true,
-                    changed: (value: string): void => { this.webdavPassword = value; this.clearTestResult() } })
+                    changed: (value: string): void => { this.webdavPassword = value; this.passwordStored = false; this.clearTestResult() } })
                   SettingsRow({ title: this.testing ? localizedText($r('app.string.text_testing_connection_2')) : localizedText($r('app.string.text_test_connection')), divider: false, disclosure: false, disabled: this.testing,
                     action: (): void => { this.testConnection() } })
                 }

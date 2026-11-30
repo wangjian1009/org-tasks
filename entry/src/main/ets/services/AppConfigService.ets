@@ -71,25 +71,30 @@ export class AppConfigService {
   }
 
   static save(context: Context, config: AppConfig): Promise<void> {
-    return AppConfigService.enqueueSave(() => AppConfigService.persist(context, config, true))
-  }
-
-  static updateRepositories(context: Context, update: (current: AppConfig) => Promise<boolean>,
-    removedRepoIds: string[] = []): Promise<void> {
     return AppConfigService.enqueueSave(async (): Promise<void> => {
-      const current = await AppConfigService.load(context, false)
-      if (await update(current)) await AppConfigService.persist(context, current, false, undefined, removedRepoIds)
+      const previous = await AppConfigService.load(context, false)
+      await AppConfigService.persist(context, config, true)
+      await AppConfigService.dropUnreferencedCredentials(previous.repos, config.repos)
     })
   }
 
-  static restore(context: Context, merge: (current: AppConfig) => Promise<AppConfig>,
-    preferencesToRestore?: Map<string, preferences.ValueType | undefined>, reset: boolean = false): Promise<void> {
+  static updateRepositories(context: Context, update: (current: AppConfig) => Promise<boolean>): Promise<void> {
     return AppConfigService.enqueueSave(async (): Promise<void> => {
       const current = await AppConfigService.load(context, false)
-      const removedRepos = reset ? current.repos.filter(repo => !SystemRepositoryService.isSystem(repo)) : []
-      for (const repo of removedRepos) await CredentialService.preserveForReset(repo)
-      await AppConfigService.persist(context, await merge(current), false, preferencesToRestore,
-        removedRepos.map(repo => repo.id))
+      const previous = AppConfigService.accountSnapshot(current.repos)
+      if (await update(current)) {
+        await AppConfigService.persist(context, current, false)
+        await AppConfigService.dropUnreferencedCredentials(previous, current.repos)
+      }
+    })
+  }
+
+  // 覆盖式写入配置；密码箱按服务器与账号保存，导入与重置都不改写凭据。
+  static restore(context: Context, merge: (current: AppConfig) => Promise<AppConfig>,
+    preferencesToRestore?: Map<string, preferences.ValueType | undefined>): Promise<void> {
+    return AppConfigService.enqueueSave(async (): Promise<void> => {
+      const current = await AppConfigService.load(context, false)
+      await AppConfigService.persist(context, await merge(current), false, preferencesToRestore)
     })
   }
 
@@ -112,8 +117,29 @@ export class AppConfigService {
     return pending
   }
 
+  // 凭据跟随仓库生命周期：保存后按 diff 清理不再被任何仓库引用的地址与账号，不保留旧密码；重置不走这里，重新添加同一账号仍可取回。
+  private static async dropUnreferencedCredentials(previous: RepoConfig[], next: RepoConfig[]): Promise<void> {
+    for (const repo of previous) {
+      const url = (repo.webdavUrl || '').trim()
+      const username = (repo.webdavUsername || '').trim()
+      if (!url || !username) continue
+      const stillUsed = next.some((item): boolean => (item.webdavUrl || '').trim() === url &&
+        (item.webdavUsername || '').trim() === username)
+      if (stillUsed) continue
+      await CredentialService.clearWebDavPassword(url, username, repo.id)
+    }
+  }
+
+  private static accountSnapshot(repos: RepoConfig[]): RepoConfig[] {
+    return repos.map((repo): RepoConfig => ({
+      id: repo.id, name: repo.name, rootDirectory: repo.rootDirectory, webdavEnabled: repo.webdavEnabled,
+      webdavUrl: repo.webdavUrl, webdavUsername: repo.webdavUsername, webdavPassword: repo.webdavPassword,
+      webdavCleanupPending: repo.webdavCleanupPending, excludedDirectories: repo.excludedDirectories
+    }))
+  }
+
   private static async persist(context: Context, config: AppConfig, writeCredentials: boolean,
-    additional?: Map<string, preferences.ValueType | undefined>, removedRepoIds: string[] = []): Promise<void> {
+    additional?: Map<string, preferences.ValueType | undefined>): Promise<void> {
     for (const file of [config.inboxFile, config.somedayFile, config.memoFile]) {
       validateEntryFile(file)
     }
@@ -126,7 +152,10 @@ export class AppConfigService {
     }
     for (const repository of config.repos) {
       if (SystemRepositoryService.isSystem(repository)) continue
-      if (writeCredentials) await CredentialService.setWebDavPassword(repository.id, repository.webdavPassword)
+      if (writeCredentials) {
+        await CredentialService.setWebDavPassword(repository.webdavUrl, repository.webdavUsername,
+          repository.webdavPassword, repository.id)
+      }
       persisted.push({
         id: repository.id,
         name: (repository.name || '').trim(),
@@ -149,26 +178,12 @@ export class AppConfigService {
     ])
     additional?.forEach((value, key): void => { values.set(key, value) })
     const previous = new Map<string, preferences.ValueType | undefined>()
-    const previousPasswords = new Map<string, string>()
     if (!writeCredentials) {
       for (const key of values.keys()) {
         previous.set(key, await store.has(key) ? await store.get(key, '') : undefined)
       }
     }
     try {
-      if (!writeCredentials) {
-        const credentials = new Map<string, string>()
-        for (const id of removedRepoIds) credentials.set(id, '')
-        for (const repo of config.repos) {
-          if (!SystemRepositoryService.isSystem(repo) && repo.webdavPassword) {
-            credentials.set(repo.id, repo.webdavPassword)
-          }
-        }
-        for (const entry of credentials) {
-          previousPasswords.set(entry[0], await CredentialService.getWebDavPassword(entry[0]))
-          await CredentialService.setWebDavPassword(entry[0], entry[1])
-        }
-      }
       for (const entry of values) {
         if (entry[1] === undefined) await store.delete(entry[0])
         else await store.put(entry[0], entry[1])
@@ -181,7 +196,6 @@ export class AppConfigService {
         else await store.put(entry[0], value)
       }
       if (previous.size > 0) await store.flush()
-      for (const entry of previousPasswords) await CredentialService.setWebDavPassword(entry[0], entry[1])
       throw error as Error
     }
     AppConfigService.changeListeners.forEach((listener: () => void): void => { listener() })
@@ -189,15 +203,25 @@ export class AppConfigService {
 
   static async removeRepository(context: Context, configId: string, check?: (current: AppConfig) => void): Promise<void> {
     if (configId === 'org-tasks-system') throw new Error(localizedText($r('app.string.text_system_repository_cannot_be_deleted')))
+    const removedRepositories: RepoConfig[] = []
     await AppConfigService.updateRepositories(context, async (current): Promise<boolean> => {
       check?.(current)
+      const removed = current.repos.find((repo: RepoConfig) => repo.id === configId)
       current.repos = current.repos.filter((repo: RepoConfig) => repo.id !== configId)
       if (current.inboxRepoId === configId) { current.inboxRepoId = ''; current.inboxFile = '' }
       if (current.somedayRepoId === configId) { current.somedayRepoId = ''; current.somedayFile = '' }
       if (current.memoRepoId === configId) { current.memoRepoId = ''; current.memoFile = '' }
+      if (removed) {
+        // 同一服务器与账号仍被其他仓库使用时保留密码箱记录。
+        const shared = current.repos.some((repo: RepoConfig) =>
+          repo.webdavUrl === removed.webdavUrl && repo.webdavUsername === removed.webdavUsername)
+        if (!shared) removedRepositories.push(removed)
+      }
       return true
-    }, [configId])
-    await CredentialService.clearWebDavPassword(configId)
+    })
+    for (const removed of removedRepositories) {
+      await CredentialService.clearWebDavPassword(removed.webdavUrl, removed.webdavUsername, removed.id)
+    }
   }
 
   static newRepository(rootDirectory: string = ''): RepoConfig {
@@ -228,7 +252,8 @@ export class AppConfigService {
           webdavEnabled: repository.webdavEnabled,
           webdavUrl: repository.webdavUrl,
           webdavUsername: repository.webdavUsername,
-          webdavPassword: includeCredentials ? await CredentialService.getWebDavPassword(repository.id) : '',
+          webdavPassword: includeCredentials
+            ? await CredentialService.passwordFor(repository.webdavUrl, repository.webdavUsername, repository.id) : '',
           webdavCleanupPending: repository.webdavCleanupPending || undefined,
           excludedDirectories: repository.excludedDirectories ?? defaults!.excludedDirectories.slice()
         })

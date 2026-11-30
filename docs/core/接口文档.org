@@ -1007,11 +1007,12 @@ Core 在仓库锁内校验版本并执行可恢复事务。提交成功后更新
 
 ** 导出
 
-~OrgWorkspace.backup_pack(config_yaml, output_path).await~ 把宿主生成的配置 YAML 与 workspace 上全部已配置仓库（含系统仓库）的 Org 文件写入 ~output_path~ 指定的 zip。打包提交为独占命令屏障，与查询、修改和同步互斥；Core 逐仓库取得锁后扫描 Org 文件原文，仓库集合与文件清单由 Core 收集，宿主只提供配置 YAML 和目标路径，不传递文件字节。备份保留仓库全部 Org 文件，不受任务扫描忽略规则影响； ~.sync/~ 同步元数据与非 Org 文件不进入备份包。
+~OrgWorkspace.backup_pack(config_yaml, output_path, excluded_repository_ids).await~ 把宿主生成的配置 YAML 与 workspace 上已配置仓库（含系统仓库）的 Org 文件写入 ~output_path~ 指定的 zip。 ~excluded_repository_ids~ 中的仓库整体跳过，既不写入 ~repositories.txt~ 也不写入 ~files/~ ；启用同步的仓库由宿主列入其中，其内容以远端为准。打包提交为独占命令屏障，与查询、修改和同步互斥；Core 逐仓库取得锁后扫描 Org 文件原文，仓库集合与文件清单由 Core 收集，宿主只提供配置 YAML、目标路径和排除清单，不传递文件字节。备份保留仓库全部 Org 文件，不受任务扫描忽略规则影响； ~.sync/~ 同步元数据与非 Org 文件不进入备份包。
 
 #+begin_src rust
 impl OrgWorkspace {
-    pub async fn backup_pack(&self, config_yaml: &str, output_path: &Path)
+    pub async fn backup_pack(&self, config_yaml: &str, output_path: &Path,
+        excluded_repository_ids: &[OrgRepoId])
         -> Result<BackupPackResult, CoreError>;
 }
 
@@ -1045,6 +1046,18 @@ pub fn backup_unpack(zip_path: &Path) -> Result<String, CoreError>;
 #+end_src
 
 缺少 ~config.orgtasks~ 、清单格式无效或含重复仓库、清单根目录为相对路径、文件所属仓库未在清单中登记，以及相对路径越出仓库根目录时返回错误。恢复只写入清单登记的目录并按需创建父目录，不删除该目录中备份包未包含的文件。
+
+* 工作区重置
+
+~OrgWorkspace.reset_workspace(root_directories).await~ 删除给定仓库根目录并注销全部仓库与同步绑定，使 workspace 回到 ~start(Vec::new())~ 之后的空状态。提交为独占命令屏障；目录缺失视为已清理，其他删除失败返回 ~CoreError::Store~ 。
+
+#+begin_src rust
+impl OrgWorkspace {
+    pub async fn reset_workspace(&self, root_directories: &[String]) -> Result<(), CoreError>;
+}
+#+end_src
+
+Core 不读取、不解析、不写入任何配置文件，也不判断目录归属：待删除的根目录、配置清空、系统仓库重建与重新登记全部由宿主决定，见 [[file:../harmony/配置项设计.org::*重置设置][配置项设计]]。空字符串根目录忽略；调用后 ~repos()~ 为空，宿主重新执行 ~configure_repository_roots~ 才恢复仓库。
 
 * 日志备份与单文件本地解决
 

@@ -185,7 +185,8 @@ function repositoryFixture(existing = true, repositoryCreation) {
     somedayRepoId: '', somedayFile: '', memoRepoId: 'repo-1', memoFile: 'memo.org',
     todoDefaults: '#+TODO: OPEN | CLOSED', coreSettings: { additionStates: [] }, fileDisplayMode: 'source' };
   const writes = [], directories = [], validations = [], connections = [], lifecycle = [], initialized = [];
-  let backed = 0, failure, gate, syncFailure, dialog;
+  const credentials = [];
+  let backed = 0, failure, gate, syncFailure, dialog, storedPassword = '';
   const appConfig = { AppConfigService: {
     async load() { return structuredClone(writes.at(-1) ?? config); },
     newRepository() { return { ...original, id: 'repo-new', name: '', rootDirectory: '', webdavEnabled: false,
@@ -237,6 +238,10 @@ function repositoryFixture(existing = true, repositoryCreation) {
       }
     } },
     '../services/RepositorySetupService': { RepositorySetupService: setup },
+    '../services/CredentialService': { CredentialService: {
+      async passwordFor(url, username) { credentials.push(['read', url, username]); return storedPassword; },
+      async setWebDavPassword() {},
+      async clearWebDavPassword(url, username, repoId) { credentials.push(['clear', url, username, repoId]); } } },
     'liborg_tasks_harmony.so': { async defaultSyncOptions() { return { excludedDirectories: ['archive'] }; } },
     '../models/OrgTask': { DEFAULT_CONFIG: {} },
     '../services/NativeCoreService': native,
@@ -246,7 +251,8 @@ function repositoryFixture(existing = true, repositoryCreation) {
     getRouter: () => ({ getParams: () => existing ? { repoId: 'repo-1' } : { repositoryCreation }, back() { backed++; } }),
     showAlertDialog(value) { dialog = value; }, getPromptAction: () => ({ showToast() {} }) });
   return { page, config, writes, directories, validations, connections, lifecycle, initialized, backed: () => backed,
-    failSync(message) { syncFailure = message; }, dialog: () => dialog,
+    failSync(message) { syncFailure = message; }, dialog: () => dialog, credentials: () => credentials,
+    storePassword(value) { storedPassword = value; },
     fail(e) { failure = e; }, hold(p) { gate = p; } };
 }
 test('已有仓库返回放弃草稿，确定才保存并保留其他设置', async () => {
@@ -373,6 +379,7 @@ test('切换为本地仓库须确认，取消保留连接，确认后清除远�
   assert.equal(saved.webdavUsername, '');
   assert.equal(saved.webdavCleanupPending, true);
   assert.deepEqual(saved.excludedDirectories, []);
+  assert.deepEqual(f.credentials(), [['clear', 'https://dav.example.com/org/', 'user', 'repo-1']]);
 });
 
 test('新建本地仓库由添加提交；切换同步不覆盖用户所选目录', async () => {
@@ -401,4 +408,21 @@ test('连接测试只使用草稿，不保存或同步；执行中阻止重复�
   f.fail(undefined); f.hold(undefined); await f.page.testConnection();
   assert.equal(f.page.testSucceeded, true); assert.equal(f.writes.length, 0);
   assert.equal(f.validations.length, 0); assert.equal(f.directories.length, 0);
+});
+test('填好地址与账号后自动取回密码箱密码，手动输入不被覆盖，换账号无记录时清空', async () => {
+  const f = repositoryFixture(false, 'remote');
+  f.storePassword('stored-password');
+  await f.page.load();
+  assert.equal(f.page.webdavPassword, '');
+  f.page.webdavUrl = 'https://dav.example.com/org/'; f.page.webdavUsername = 'user';
+  await f.page.applyStoredPassword();
+  assert.equal(f.page.webdavPassword, 'stored-password'); assert.equal(f.page.passwordStored, true);
+  assert.deepEqual(f.credentials(), [['read', 'https://dav.example.com/org/', 'user']]);
+  f.storePassword('other-password'); f.page.webdavPassword = 'typed'; f.page.passwordStored = false;
+  await f.page.applyStoredPassword();
+  assert.equal(f.page.webdavPassword, 'typed'); assert.equal(f.credentials().length, 1);
+  f.storePassword(''); f.page.webdavPassword = 'stored-password'; f.page.passwordStored = true;
+  f.page.webdavUsername = 'other';
+  await f.page.applyStoredPassword();
+  assert.equal(f.page.webdavPassword, ''); assert.equal(f.page.passwordStored, false);
 });

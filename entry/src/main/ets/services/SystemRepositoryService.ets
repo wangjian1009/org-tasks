@@ -12,6 +12,9 @@ export class SystemRepositoryService {
 
   static isSystem(repository: RepoConfig): boolean { return repository.id === SYSTEM_REPOSITORY_ID }
 
+  // 重置删除系统目录后清除缓存，下次 ensure 重新补齐目录与模板文件。
+  static invalidate(): void { SystemRepositoryService.initialization = undefined }
+
   static ensure(context: Context): Promise<RepoConfig> {
     if (!SystemRepositoryService.initialization) {
       SystemRepositoryService.initialization = SystemRepositoryService.initialize(context).catch((error: Error): RepoConfig => {

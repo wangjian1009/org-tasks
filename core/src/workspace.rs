@@ -19,6 +19,7 @@ pub struct RepositoryRootStatus {
 mod process;
 mod backup;
 mod sync;
+mod reset;
 use sync::SyncBinding;
 use process::{Command, Snapshot};
 use std::sync::Arc;

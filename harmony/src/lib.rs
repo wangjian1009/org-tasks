@@ -281,14 +281,25 @@ pub extern "C" fn org_tasks_harmony_workspace_backup_pack(
     handle: u64,
     config_yaml: *const c_char,
     output_path: *const c_char,
+    excluded_repository_ids: *const c_char,
 ) -> *mut c_char {
     string_result((|| {
         bridge::workspace_backup_pack(
             handle,
             read_c_string(config_yaml)?,
             read_c_string(output_path)?,
+            read_c_string(excluded_repository_ids)?,
         )
     })())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn org_tasks_harmony_workspace_reset(handle: u64, root_directories: *const c_char) -> i32 {
+    clear_last_error();
+    match read_c_string(root_directories).and_then(|roots| bridge::workspace_reset(handle, roots)) {
+        Ok(()) => 0,
+        Err(error) => { remember_error(&error); -1 }
+    }
 }
 
 #[unsafe(no_mangle)]

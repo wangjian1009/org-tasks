@@ -148,14 +148,14 @@ export class HttpRepositoryService {
   private static async save(context: Context, input: RepositoryInput, creating: boolean,
     active: () => boolean): Promise<RepoConfig> {
     let saved: RepoConfig | undefined
-    const clearedCredentials: string[] = []
+    const droppedAccounts: RepoConfig[] = []
     await RepositorySyncService.changeConfiguration(async (): Promise<void> => {
       try {
         await AppConfigService.updateRepositories(context, async (config): Promise<boolean> => {
           ensureActive(active)
           const previous = creating ? AppConfigService.newRepository() : configuredRepository(config, input.id!)
           const repo = await HttpRepositoryService.merge(context, config, previous, input, creating)
-          if (previous.webdavEnabled && !repo.webdavEnabled) clearedCredentials.push(repo.id)
+          if (previous.webdavEnabled && !repo.webdavEnabled) droppedAccounts.push(previous)
           ensureActive(active)
           await RepositorySetupService.prepareDirectory(context, repo, creating)
           const index = config.repos.findIndex(item => item.id === repo.id)
@@ -168,9 +168,13 @@ export class HttpRepositoryService {
           ensureActive(active)
           saved = repo
           return true
-        }, clearedCredentials)
+        })
       } finally { await HttpRepositoryService.refreshWorkspace(context) }
     })
+    // 配置保存成功后再停用同步，删除该服务器与账号的密码箱记录。
+    for (const dropped of droppedAccounts) {
+      await CredentialService.clearWebDavPassword(dropped.webdavUrl, dropped.webdavUsername, dropped.id)
+    }
     return saved!
   }
 
@@ -207,7 +211,7 @@ export class HttpRepositoryService {
     }
     if (repo.webdavEnabled || input.webdavUrl) validateWebDavUrl(repo.webdavUrl)
     if (repo.webdavEnabled && (!repo.webdavUsername || !(input.webdavPassword ??
-      (creating ? '' : await CredentialService.getWebDavPassword(repo.id))))) {
+      (creating ? '' : await CredentialService.passwordFor(repo.webdavUrl, repo.webdavUsername, repo.id))))) {
       throw invalid('启用 WebDAV 需要用户名和密码')
     }
     if (input.webdavPassword === '') throw invalid('WebDAV 密码不能为空')

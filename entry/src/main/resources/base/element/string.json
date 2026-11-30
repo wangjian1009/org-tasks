@@ -2421,6 +2421,10 @@
       "value": "%1$s：更多"
     },
     {
+      "name": "text_more_2",
+      "value": "更多"
+    },
+    {
       "name": "text_more_document_operations",
       "value": "更多文档操作"
     },
@@ -3525,10 +3529,6 @@
       "value": "仓库已创建，同步未完成：%1$s"
     },
     {
-      "name": "text_repository_id_cannot_be_empty",
-      "value": "仓库 ID 不能为空"
-    },
-    {
       "name": "text_repository_management",
       "value": "仓库管理"
     },
@@ -4366,7 +4366,7 @@
     },
     {
       "name": "text_the_application_settings_and_repository_configuration_will",
-      "value": "应用设置和存储库配置将被清空。本地目录和文件将保留，可打开之前的备份重新加载存储库。"
+      "value": "应用将恢复初始状态：清空全部设置和仓库配置，并删除应用沙箱内的仓库目录和 Org 文件；外部目录只解除登记，文件保留。系统密码箱中的 WebDAV 密码保留，重新添加同一服务器与账号后自动恢复同步。"
     },
     {
       "name": "text_the_calendar_event_marker_is_invalid_existing",

@@ -12,7 +12,7 @@ import { PreferencesStore } from './PreferencesStore'
 const STORE = 'org_tasks_onboarding'
 const CREATED = 'projectCreated'
 
-// 安装级标记在设置重置和项目删除后保留。
+// 安装级标记在项目删除后保留；设置重置删除系统仓库文件时由 forgetOnboarding 清除。
 export async function prepareOnboarding(context: Context): Promise<PageRoute | undefined> {
   const store = await PreferencesStore.open(context, STORE)
   if (await store.get(CREATED, false)) return undefined
@@ -25,6 +25,13 @@ export async function prepareOnboarding(context: Context): Promise<PageRoute | u
   await store.put(CREATED, true)
   await store.flush()
   return page
+}
+
+// 重置后系统仓库回到初始内容，清除标记以便下次启动重建新手引导文件。
+export async function forgetOnboarding(context: Context): Promise<void> {
+  const store = await PreferencesStore.open(context, STORE)
+  await store.delete(CREATED)
+  await store.flush()
 }
 
 async function createOnboarding(context: Context, config: AppConfig, rootDirectory: string): Promise<PageRoute | undefined> {

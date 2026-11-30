@@ -379,8 +379,12 @@ export class CoreWorkspace {
     return await this.native.configureRepositoryRoots(roots)
   }
 
-  async backupPack(configYaml: string, outputPath: string): Promise<CoreBackupPackResult> {
-    return await this.native.backupPack(configYaml, outputPath)
+  async backupPack(configYaml: string, outputPath: string, excludedRepositoryIds: string[] = []): Promise<CoreBackupPackResult> {
+    return await this.native.backupPack(configYaml, outputPath, JSON.stringify(excludedRepositoryIds))
+  }
+
+  async resetWorkspace(rootDirectories: string[]): Promise<void> {
+    await this.native.resetWorkspace(JSON.stringify(rootDirectories))
   }
 
   async validateRepository(rootDirectory: string): Promise<void> {
@@ -471,6 +475,17 @@ export class NativeCoreService {
     })
     workspaceQueue = request.then((): void => {}, (): void => {})
     return await request
+  }
+
+  // 重置工作区：删除给定仓库目录并注销全部登记；根目录缓存清空后由调用方重新登记仓库。
+  static resetWorkspace(rootDirectories: string[]): Promise<void> {
+    const request = workspaceQueue.then(async (): Promise<void> => {
+      await NativeCoreService.start().resetWorkspace(rootDirectories)
+      activeRepositoryRoots = []
+      pendingRepositoryRoots = false
+    })
+    workspaceQueue = request.then((): void => {}, (): void => {})
+    return request
   }
 
   static async executeTaskOperations(repositories: RepoConfig[], group: CoreTaskOperationGroup, todoDefaults?: string, coreSettings?: CoreSettings): Promise<void> {

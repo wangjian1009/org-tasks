@@ -1,9 +1,9 @@
 import { localizedText } from '../ui/LocalizedText'
-// Stores sensitive WebDAV credentials outside the app preferences database.
+// WebDAV 密码只保存在系统密码箱（Asset Store），键为服务器地址与账号；配置、备份包和本地文件都不写入密码。
 
 import { util } from '@kit.ArkTS'
 import { asset } from '@kit.AssetStoreKit'
-import { RepoConfig } from '../models/OrgTask'
+import { cryptoFramework } from '@kit.CryptoArchitectureKit'
 
 const ASSET_NOT_FOUND = 24000002
 
@@ -11,43 +11,30 @@ interface AssetError {
   code?: number
 }
 
-interface ResetCredential {
-  directory: string
-  url: string
-  username: string
-  password: string
-}
-
 export class CredentialService {
-  static async getWebDavPassword(repoId: string): Promise<string> {
-    return readSecret(passwordAlias(repoId))
+  // 读取服务器与账号对应的密码；给出旧仓库编号时顺带把按编号保存的旧记录迁移到新键。
+  static async passwordFor(url: string, username: string, legacyRepoId: string = ''): Promise<string> {
+    const key = await credentialKey(url, username)
+    if (!key) return ''
+    const password = await readSecret(accountAlias(key))
+    if (password) return password
+    const legacy = await takeLegacySecret(legacyRepoId)
+    if (legacy) await writeSecret(accountAlias(key), legacy)
+    return legacy
   }
 
-  static async preserveForReset(repo: RepoConfig): Promise<void> {
-    const password = await CredentialService.getWebDavPassword(repo.id)
-    if (!repo.webdavUrl || !password) return
-    const saved: ResetCredential = { directory: repo.rootDirectory, url: repo.webdavUrl,
-      username: repo.webdavUsername, password }
-    await writeSecret(passwordAlias(repo.id, true), JSON.stringify(saved))
+  // 保存服务器与账号对应的密码，空密码表示删除；旧仓库编号的记录同时清理。
+  static async setWebDavPassword(url: string, username: string, password: string, legacyRepoId: string = ''): Promise<void> {
+    const key = await credentialKey(url, username)
+    if (key) {
+      if (password) await writeSecret(accountAlias(key), password)
+      else await removeSecret(accountAlias(key))
+    }
+    await takeLegacySecret(legacyRepoId)
   }
 
-  static async passwordForRestore(configId: string, repo: RepoConfig): Promise<string> {
-    const encoded = await readSecret(passwordAlias(configId, true))
-    if (!encoded) return ''
-    const saved = JSON.parse(encoded) as ResetCredential
-    return saved.directory === repo.rootDirectory && saved.url === repo.webdavUrl &&
-      saved.username === repo.webdavUsername ? saved.password : ''
-  }
-
-  static async setWebDavPassword(repoId: string, password: string): Promise<void> {
-    const attributes = passwordAlias(repoId)
-    if (password) await writeSecret(attributes, password)
-    else await removeSecret(attributes)
-  }
-
-  static async clearWebDavPassword(repoId: string): Promise<void> {
-    await removeSecret(passwordAlias(repoId))
-    await removeSecret(passwordAlias(repoId, true))
+  static async clearWebDavPassword(url: string, username: string, legacyRepoId: string = ''): Promise<void> {
+    await CredentialService.setWebDavPassword(url, username, '', legacyRepoId)
   }
 }
 
@@ -95,13 +82,43 @@ async function removeSecret(alias: asset.AssetMap): Promise<void> {
   }
 }
 
-function passwordAlias(repoId: string, reset: boolean = false): asset.AssetMap {
-  if (!repoId.trim()) {
-    throw new Error(localizedText($r('app.string.text_repository_id_cannot_be_empty')))
-  }
+// 取出并删除按仓库编号保存的旧记录，含旧版重置时暂存的凭据。
+async function takeLegacySecret(repoId: string): Promise<string> {
+  const id = repoId.trim()
+  if (!id) return ''
+  const password = await readSecret(legacyAlias(id, 'password'))
+  await removeSecret(legacyAlias(id, 'password'))
+  await removeSecret(legacyAlias(id, 'reset'))
+  return password
+}
+
+async function credentialKey(url: string, username: string): Promise<string> {
+  const server = url.trim()
+  const account = username.trim()
+  if (!server || !account) return ''
+  return await sha256Hex(server + '\n' + account)
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  try {
+    const digest = cryptoFramework.createMd('SHA256')
+    await digest.update({ data: toBytes(value) })
+    const bytes = (await digest.digest()).data
+    return Array.from(bytes).map((byte: number): string => byte.toString(16).padStart(2, '0')).join('')
+  } catch (error) { throw error as Error }
+}
+
+function accountAlias(key: string): asset.AssetMap {
+  return aliasAttributes(`org-tasks.webdav-account.${key}.v1`)
+}
+
+function legacyAlias(repoId: string, purpose: string): asset.AssetMap {
+  return aliasAttributes(`org-tasks.webdav.${repoId}.${purpose}.v1`)
+}
+
+function aliasAttributes(alias: string): asset.AssetMap {
   const attributes = new Map<asset.Tag, asset.Value>()
-  const purpose = reset ? 'reset' : 'password'
-  attributes.set(asset.Tag.ALIAS, toBytes(`org-tasks.webdav.${repoId}.${purpose}.v1`))
+  attributes.set(asset.Tag.ALIAS, toBytes(alias))
   return attributes
 }
 

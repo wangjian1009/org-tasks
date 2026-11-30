@@ -607,7 +607,7 @@ test('旧路径配置不猜测仓库，明确绑定能持久化，删除仓库�
         async put(key, value) { values.set(key, value); }, async flush() {} };
     } } },
     './CredentialService': { CredentialService: {
-      async getWebDavPassword() { return ''; }, async setWebDavPassword() {}, async clearWebDavPassword() {}
+      async passwordFor() { return ''; }, async setWebDavPassword() {}, async clearWebDavPassword() {}
     } },
     './NativeCoreService': { NativeCoreService: {} }
   });
@@ -672,7 +672,7 @@ test('仅捕捉本地标题时不读取安全存储，常规配置读取仍保�
   const load = etsLoader({
     'liborg_tasks_harmony.so': { async validateConfiguration({coreSettings}) { return coreSettings??{additionStates:[]}; }, Workspace: class {async getSettings(){return {additionStates:[]};}}, async defaultTodoSettings() { return '#+TODO: TODO | DONE'; }, async defaultSyncOptions() { return { excludedDirectories: [] }; } },
     '@kit.ArkData': { preferences: { async getPreferences() { return { async has(key) { return key === 'repos'; }, async get(key, fallback) { return key === 'repos' ? JSON.stringify([repo]) : fallback; } }; } } },
-    './CredentialService': { CredentialService: { async getWebDavPassword() { credentialReads++; return 'test-password'; } } }
+    './CredentialService': { CredentialService: { async passwordFor() { credentialReads++; return 'test-password'; } } }
   });
   const { AppConfigService } = load('services/AppConfigService');
   const captureConfig = await AppConfigService.load({}, false);
@@ -945,7 +945,7 @@ test('已有完整本地配置时，不读取 native 默认值或凭据，显式
   '@kit.ArkData':{preferences:{async getPreferences(){return{
    async has(key){return values.has(key)},async get(key,fallback){return values.has(key)?values.get(key):fallback}
   }}}},
-  './CredentialService':{CredentialService:{getWebDavPassword:unexpected}}
+  './CredentialService':{CredentialService:{passwordFor:unexpected}}
  });
  const {AppConfigService}=load('services/AppConfigService');
  const config=await AppConfigService.load({},false);

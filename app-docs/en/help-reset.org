@@ -8,10 +8,12 @@
 | Operation | What it does |
 |-
 | Remove a repository | Removes its configuration, credentials, and notebook shortcuts. Local and remote files are kept. |
-| Settings → Reset | Restores default settings and clears the repository configuration. You can add repositories again using the files still on disk. |
+| Settings → More → Reset | Returns the app to its initial state: it clears the settings and the repository configuration, and deletes the repository folders with their Org files inside the app sandbox. Folders outside the sandbox are only unregistered and their files are kept. |
 | Repository settings → Reset | Clears the selected repository's local contents and sync state. A WebDAV repository then syncs again. |
 
 Before proceeding, [[file:help-move-device.org::#backup][back up your settings and Org files]].
+
+Reset does not remove WebDAV passwords from the system keychain. Add a repository with the same server address and username again and the password is filled in for you, then sync starts.
 
 * Stop syncing a repository
 In its settings, choose “Do Not Sync” and confirm. Your local and remote files stay in place. The app clears the remote connection and its sync records. If you enable sync again later, the [[file:help-first-sync.org][first-sync rules]] apply.

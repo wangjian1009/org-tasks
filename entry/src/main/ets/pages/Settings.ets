@@ -499,13 +499,8 @@ struct Settings {
   @Builder
   homepage() {
     SettingsGroup({ title: localizedText($r('app.string.text_data_sync')) }) {
-      SettingsRow({ title: localizedText($r('app.string.text_repositories')), value: localizedText($r('app.string.text_individual'), String(this.config.repos.filter(repo => !isSystemRepository(repo)).length)), icon: $r('app.media.nav_repository'),
+      SettingsRow({ title: localizedText($r('app.string.text_repositories')), value: localizedText($r('app.string.text_individual'), String(this.config.repos.filter(repo => !isSystemRepository(repo)).length)), icon: $r('app.media.nav_repository'), divider: false,
         action: (): void => { this.openSection('存储库') } })
-      Row({ space: 8 }) {
-        this.dataActionButton($r('app.media.ui_sync_upload'), $r('app.string.text_backup'), false, (): void => { this.backupConfiguration() })
-        this.dataActionButton($r('app.media.ui_sync_download'), $r('app.string.text_import'), false, (): void => { this.importConfiguration() })
-        this.dataActionButton($r('app.media.ui_reset'), $r('app.string.text_reset'), true, (): void => { this.confirmReset() })
-      }.width('100%').padding(12)
     }
     SettingsGroup({ title: localizedText($r('app.string.text_tasks_and_notes')) }) {
       SettingsRow({ title: localizedText($r('app.string.text_notebook_shortcuts')), icon: $r('app.media.ui_folder'), action: (): void => { this.openSection('文件入口') } })
@@ -546,17 +541,12 @@ struct Settings {
     }
   }
 
-  @Builder
-  dataActionButton(icon: Resource, label: Resource, danger: boolean, action: () => void) {
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
-      Column({ space: 6 }) {
-        Image(icon).width(20).height(20).accessibilityLevel('no')
-        Text(localizedText(label)).fontSize(13).fontColor(danger ? UiColor.error : UiColor.text)
-      }.width('100%').alignItems(HorizontalAlign.Center)
-    }.layoutWeight(1).height(64).backgroundColor(UiColor.field).borderRadius(10)
-    .enabled(!this.saving).opacity(this.saving ? 0.6 : 1)
-    .accessibilityText(localizedText(label))
-    .onClick((): void => { action() })
+  private settingsMenu(): PopupMenuItem[] {
+    return [
+      { title: localizedText($r('app.string.text_backup')), icon: $r('app.media.ui_sync_upload'), action: (): void => { this.backupConfiguration() } },
+      { title: localizedText($r('app.string.text_import')), icon: $r('app.media.ui_sync_download'), action: (): void => { this.importConfiguration() } },
+      { title: localizedText($r('app.string.text_reset')), icon: $r('app.media.ui_reset'), dangerous: true, action: (): void => { this.confirmReset() } }
+    ]
   }
 
   private async importConfiguration(): Promise<void> {
@@ -926,6 +916,7 @@ struct Settings {
     Column() {
       AppShell({ title: this.sectionTitle(), activeRoute: 'pages/Settings', drawerOpen: $drawerOpen,
         back: this.section.length > 0 || PageNavigator.shared.path.depth > 1, busy: this.saving || this.categoryBusy || this.filePickerBusy || this.appLinkBusy || this.appLinkPickerBusy,
+        actionLabel: this.loaded && !this.section ? localizedText($r('app.string.text_more_2')) : '', actionMenuItems: this.settingsMenu(),
         backAction: (): void => { this.onBackPress() }, titleIcon: $r('app.media.nav_settings') }) {
         Column() {
           MessageBar({ message: this.message, error: true })

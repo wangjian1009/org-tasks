@@ -986,16 +986,28 @@ pub fn test_webdav_connection(
         })
 }
 
-/// 打包 workspace 上全部仓库的 Org 文件与宿主配置为一个 zip；bridge 只转发路径与配置文本。
+/// 打包 workspace 上未排除仓库的 Org 文件与宿主配置为一个 zip；bridge 只转发路径与配置文本。
+/// 启用同步的仓库由宿主列入 ~excluded_repository_ids~ （JSON 数组），其文件不进入备份包。
 pub fn workspace_backup_pack(
     handle: u64,
     config_yaml: String,
     output_path: String,
+    excluded_repository_ids: String,
 ) -> Result<String, CoreError> {
+    let excluded: Vec<String> = serde_json::from_str(&excluded_repository_ids)
+        .map_err(|_| CoreError::InvalidInput("备份打包排除列表不是合法 JSON 数组"))?;
     let workspace = workspace_for_handle(handle)?;
     let result = runtime(handle)?
-        .block_on(workspace.backup_pack(&config_yaml, Path::new(&output_path)))?;
+        .block_on(workspace.backup_pack(&config_yaml, Path::new(&output_path), &excluded))?;
     encode(&result)
+}
+
+/// 重置工作区：删除指定仓库根目录并注销全部仓库与同步绑定；配置文件由宿主理解与重建。
+pub fn workspace_reset(handle: u64, root_directories: String) -> Result<(), CoreError> {
+    let roots: Vec<String> = serde_json::from_str(&root_directories)
+        .map_err(|_| CoreError::InvalidInput("工作区重置根目录不是合法 JSON 数组"))?;
+    let workspace = workspace_for_handle(handle)?;
+    runtime(handle)?.block_on(workspace.reset_workspace(&roots))
 }
 
 /// 解包备份 zip：Org 文件写回记录的仓库目录，返回包内配置 YAML 交宿主写入应用设置。

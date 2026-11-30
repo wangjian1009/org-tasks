@@ -389,8 +389,10 @@ export class Workspace {
   repos(): Promise<Repo[]>;
   addRepo(rootDirectory: string): Promise<Repo>;
   configureRepositoryRoots(roots: string[]): Promise<RepositoryRootStatus[]>;
-  // 打包全部仓库的 Org 文件与配置 YAML 为 zip；仓库清单由 Core 扫描，宿主只提供配置与输出路径。
-  backupPack(configYaml: string, outputPath: string): Promise<BackupPackResult>;
+  // 打包未排除仓库的 Org 文件与配置 YAML 为 zip；仓库清单由 Core 扫描，宿主提供配置、输出路径与排除的仓库 ID（JSON 数组）。
+  backupPack(configYaml: string, outputPath: string, excludedRepositoryIds: string): Promise<BackupPackResult>;
+  // 删除给定仓库根目录并注销全部仓库与同步绑定；根目录为 JSON 数组，配置文件由宿主重建。
+  resetWorkspace(rootDirectories: string): Promise<void>;
   removeRepo(rootDirectory: string): Promise<void>;
   validateRepository(rootDirectory: string): Promise<void>;
   query(queries: CoreQuery[], repositoryBindings?: QueryRepositoryBinding[]): Promise<CoreQueryResult[]>;
