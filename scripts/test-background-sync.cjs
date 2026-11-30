@@ -210,7 +210,7 @@ test('主界面首次显示且在前台时同步一次，恢复前台和重新�
       if (name.endsWith('/EntryNavigation')) return require('./helpers/page-navigator.cjs').entryNavigationModule;
       if (name.endsWith('/PageNavigator')) return require('./helpers/page-navigator.cjs').pageNavigatorMock;
       if (name === '../services/NativeCoreService') return { NativeCoreService: { start() {} } };
-      if (name === '../services/PrivacyConsentService') return { PrivacyConsentService: { accepted: async () => true } };
+      if (name === '../services/PrivacyPolicyService') return { PrivacyPolicyService: { async removeLegacyConsent() {} } };
       if (name === '../services/AppLinkService') return { AppLinkManager: { shared: { start() {} } } };
       if (name === '../services/SystemRepositoryService') return { SystemRepositoryService: { ensure: async () => ({}) } };
       if (name === '../services/OnboardingService') return { prepareOnboarding: async () => undefined };

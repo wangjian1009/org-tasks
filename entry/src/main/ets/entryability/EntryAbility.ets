@@ -19,7 +19,7 @@ import { NotificationPermissionService } from '../services/NotificationPermissio
 import { SystemRepositoryService } from '../services/SystemRepositoryService'
 import { AppLinkManager } from '../services/AppLinkService'
 import { prepareOnboarding } from '../services/OnboardingService'
-import { PrivacyConsentService, privacyStorage } from '../services/PrivacyConsentService'
+import { PrivacyPolicyService } from '../services/PrivacyPolicyService'
 
 interface MainPageStorage { entryView?: string; entryMemoCreate?: boolean; entryMemoId?: string }
 
@@ -32,14 +32,12 @@ export default class EntryAbility extends UIAbility {
   private onboarding: Promise<PageRoute | undefined> | undefined = undefined
   private hasDestination: boolean = false
 
-  private privacyCheck: Promise<boolean> | undefined = undefined
   private startup: Promise<void> | undefined = undefined
   private destroyed = false
 
   async onCreate(want: Want, launchParam: AbilityConstant.LaunchParam) {
     this.readDestination(want)
-    this.privacyCheck = PrivacyConsentService.accepted(this.context)
-    if (await this.privacyCheck && !this.destroyed) await this.startApplication()
+    await this.startApplication()
   }
 
   private startApplication(): Promise<void> {
@@ -64,6 +62,7 @@ export default class EntryAbility extends UIAbility {
     catch (error) { console.error('设置应用深色模式失败') }
     if (!AppStorage.has('repositorySync')) AppStorage.setOrCreate('repositorySync', emptyRepositorySyncState())
     NotificationManager.start(this.context).catch((error: Error): void => { console.error(`初始化通知失败：${error.message}`) })
+    PrivacyPolicyService.removeLegacyConsent(this.context)
     await LegacySyncScheduleService.remove()
     if (!this.destroyed) this.applicationReady()
   }
@@ -127,18 +126,7 @@ export default class EntryAbility extends UIAbility {
         statusBarContentColor: UiColor.text,
         navigationBarContentColor: UiColor.text
       })
-      const accepted = this.startup !== undefined || await (this.privacyCheck ?? PrivacyConsentService.accepted(this.context))
-      if (this.destroyed) return
-      if (accepted) await this.openApplication(windowStage)
-      else {
-        const storage = privacyStorage((): void => {
-          this.openApplication(windowStage).catch((): void => { console.error('初始化应用窗口失败') })
-        }, (): void => {
-          this.context.terminateSelf().catch((): void => { console.error('退出应用失败') })
-        })
-        await windowStage.loadContent('pages/PrivacyConsent', storage)
-        this.applyWindowBackground(windowStage)
-      }
+      await this.openApplication(windowStage)
     } catch (error) { console.error('初始化应用窗口失败') }
   }
 

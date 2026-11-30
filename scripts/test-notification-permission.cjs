@@ -228,7 +228,7 @@ test('主窗口就绪后启用设置授权入口，后台及销毁停止受理',
   const starts = [], stops = [], loads = [];
   const Ability = load('entryability/EntryAbility', {
     '../services/NativeCoreService': { NativeCoreService: { start() {} } },
-    '../services/PrivacyConsentService': { PrivacyConsentService: { accepted: async () => true } },
+    '../services/PrivacyPolicyService': { PrivacyPolicyService: { async removeLegacyConsent() {} } },
     '@kit.AbilityKit': { UIAbility: class {} },
     '../services/LegacySyncScheduleService': { LegacySyncScheduleService: { async remove() {} } },
     '../services/BackgroundRepositorySyncService': { BackgroundRepositorySyncService: { async start() {} } },

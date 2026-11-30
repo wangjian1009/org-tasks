@@ -66,12 +66,11 @@ test('监听失败拒绝启动并清理配置监听，之后可以重试', async
   assert.equal(f.calls.length, 3);
 });
 test('普通启动不启用 HTTP，仅显式布尔测试参数生效，销毁停止', async () => {
-  let starts = 0, stops = 0, accepted = true, nativeStarts = 0;
+  let starts = 0, stops = 0, nativeStarts = 0;
   const globals = { AppStorage: { has() { return true; } }, LocalStorage: class {} };
   const PublicAbility = load('entryability/EntryAbility', {
     '../services/NativeCoreService': { NativeCoreService: { start() { nativeStarts++; } } },
-    '../services/PrivacyConsentService': { PrivacyConsentService: { accepted: async () => accepted },
-      privacyStorage: (continueStartup, exit) => ({ continueStartup, exit }) },
+    '../services/PrivacyPolicyService': { PrivacyPolicyService: { async removeLegacyConsent() {} } },
     '@kit.AbilityKit': { UIAbility: class {}, ConfigurationConstant: { ColorMode: { COLOR_MODE_DARK: 1 } } },
     '../services/NotificationManager': { NotificationManager: { async start() {}, resume() {}, stop() {}, hasMissingRepository() { return false; } } },
     '../services/OnboardingService': { async prepareOnboarding() { return undefined; } },
@@ -102,24 +101,16 @@ test('普通启动不启用 HTTP，仅显式布尔测试参数生效，销毁停
   await createPrivate().onCreate({}, {}); assert.equal(starts, 0);
   await createPrivate().onCreate({ parameters: { httpApiEnabled: 'true' } }, {}); assert.equal(starts, 0);
 
-  accepted = false;
   const ability = createPrivate();
   const before = nativeStarts;
   const loaded = [];
   const stage = { async getMainWindow() { return { async setWindowSystemBarProperties() {} }; },
     loadContent(page, storage) { loaded.push({ page, storage }); } };
   await ability.onCreate(testWant, {});
-  await ability.onWindowStageCreate(stage);
-  ability.onNewWant(testWant, {});
-  assert.deepEqual(loaded.map(item => item.page), ['pages/PrivacyConsent']);
-  assert.equal(nativeStarts, before);
-  assert.equal(starts, 0);
-  const gate = loaded[0].storage;
-  gate.continueStartup();
-  await new Promise(setImmediate);
   assert.equal(nativeStarts, before + 1);
-  assert.deepEqual(loaded.map(item => item.page), ['pages/PrivacyConsent', 'pages/Planned']);
   assert.equal(starts, 1);
+  await ability.onWindowStageCreate(stage);
+  assert.deepEqual(loaded.map(item => item.page), ['pages/Planned']);
   ability.onNewWant({}, {}); assert.equal(starts, 1);
   ability.onNewWant({ parameters: { httpApiEnabled: false } }, {}); assert.equal(stops, 1);
   ability.onNewWant({ parameters: { httpApiEnabled: true } }, {}); assert.equal(starts, 2);

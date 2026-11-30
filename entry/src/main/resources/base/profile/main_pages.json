@@ -16,7 +16,6 @@
     "pages/MemoCardConfig",
     "pages/Settings",
     "pages/Help",
-    "pages/PrivacyConsent",
     "pages/RepositorySettings",
     "pages/ConflictFile",
     "pages/Capture",

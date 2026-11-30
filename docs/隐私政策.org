@@ -58,6 +58,6 @@
 
 本文件用于维护简体中文隐私政策。发布前核定生效日期和联系邮箱，补充适用的华为在线语音识别与高德地图隐私说明链接，并根据拟发布版本核对权限和数据处理功能。
 
-版本 1000002 的 ~pac.json~ 中 ~dataProcess~ 和 ~specialAPIs~ 都为空。华为托管政策、隐私标签和应用内展示仍需按实际处理场景分别核对。首启告知与「设置 → 应用程序 → 隐私政策」均打开 [[https://agreement-drcn.hispace.dbankcloud.cn/index.html?lang=zh&agreementId=2092431351088207104][华为托管的公开政策]] 。
+版本 1000002 的 ~pac.json~ 中 ~dataProcess~ 和 ~specialAPIs~ 都为空。华为托管政策、隐私标签和应用内展示仍需按实际处理场景分别核对。首启隐私声明由华为托管服务展示，应用不再自建告知页；「设置 → 应用程序 → 隐私政策」打开同一份 [[https://agreement-drcn.hispace.dbankcloud.cn/index.html?lang=zh&agreementId=2092431351088207104][华为托管的公开政策]] 。
 
 华为控制台入口为「分发 → 协议服务 → 新建协议」，协议类型选择「隐私政策」。将生成的政策选入发布草稿的「隐私声明 → 隐私托管 → 隐私政策」。[[https://developer.huawei.com/consumer/cn/doc/app/agc-help-privacy-policy-0000002316794885][华为操作指导]]

@@ -1,7 +1,6 @@
 import { localizedText } from '../ui/LocalizedText'
-import { InsightIntentEntry, InsightIntentEntryExecutor, application, insightIntent } from '@kit.AbilityKit'
+import { InsightIntentEntry, InsightIntentEntryExecutor, insightIntent } from '@kit.AbilityKit'
 import { util } from '@kit.ArkTS'
-import { PrivacyConsentService } from '../services/PrivacyConsentService'
 import { CaptureRequest, captureTitle } from '../services/CaptureInput'
 
 @InsightIntentEntry({
@@ -27,9 +26,6 @@ export default class CaptureIntent extends InsightIntentEntryExecutor<string> {
 
   async onExecute(): Promise<insightIntent.IntentResult<string>> {
     try {
-      if (!await PrivacyConsentService.accepted(application.getApplicationContext())) {
-        return { code: 1, result: localizedText($r('app.string.privacy_consent_required')) }
-      }
       const title = captureTitle(this.title)
       // 官方前台意图流程在绑定 Ability 的 onWindowStageCreate 后调用 onExecute。
       // 在同一 Ability 的 AppStorage 中写入请求，再由其 WindowStage 显示捕捉页面。

@@ -5149,32 +5149,8 @@
       "value": "Privacy Policy"
     },
     {
-      "name": "privacy_consent_title",
-      "value": "Please read the Privacy Policy"
-    },
-    {
-      "name": "privacy_consent_summary",
-      "value": "Tasks and notes are stored on your device by default. When you use features such as WebDAV sync, voice input, reminders, or map sharing, the app handles the relevant information as described in the Privacy Policy. Read the full policy before choosing whether to agree."
-    },
-    {
-      "name": "privacy_consent_agree",
-      "value": "Agree and continue"
-    },
-    {
-      "name": "privacy_consent_decline",
-      "value": "Decline and exit"
-    },
-    {
       "name": "privacy_policy_open_failed",
       "value": "Could not open the Privacy Policy. Try again."
-    },
-    {
-      "name": "privacy_consent_save_failed",
-      "value": "Could not save your consent. Try again."
-    },
-    {
-      "name": "privacy_consent_required",
-      "value": "Open Org Tasks and review the Privacy Policy first."
     },
     {
       "name": "text_backup_file",

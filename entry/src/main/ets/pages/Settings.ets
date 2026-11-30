@@ -33,7 +33,7 @@ import { TaskStateCategory, taskStateCategoryLabel } from '../ui/TaskStatePresen
 import { isSystemRepository } from '../models/SystemRepository'
 import { NotificationPermissionService, NotificationPermissionState } from '../services/NotificationPermissionService'
 import { AppLanguage, loadAppLanguage, saveAppLanguage } from '../services/AppLanguage'
-import { PrivacyConsentService } from '../services/PrivacyConsentService'
+import { PrivacyPolicyService } from '../services/PrivacyPolicyService'
 import { NotificationManager } from '../services/NotificationManager'
 
 interface SettingsParams { section?: string }
@@ -535,7 +535,7 @@ struct Settings {
 
   private async openPrivacyPolicy(): Promise<void> {
     try {
-      await PrivacyConsentService.openPolicy(this.getUIContext().getHostContext()! as common.UIAbilityContext)
+      await PrivacyPolicyService.open(this.getUIContext().getHostContext()! as common.UIAbilityContext)
     } catch (_) {
       this.message = localizedText($r('app.string.privacy_policy_open_failed'))
     }

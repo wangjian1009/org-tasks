@@ -59,7 +59,7 @@ test('分享后直接加载收件箱，备忘新建和编辑冷暖启动均只�
       restore(path) { restoredPaths.push(JSON.parse(JSON.stringify({ pages: path.pages }))); }
     } } },
     '../services/NativeCoreService': { NativeCoreService: { start() {} } },
-    '../services/PrivacyConsentService': { PrivacyConsentService: { accepted: async () => true } },
+    '../services/PrivacyPolicyService': { PrivacyPolicyService: { async removeLegacyConsent() {} } },
     '../services/AppLinkService': { AppLinkManager: { shared: { start() {}, stop() {} } } },
     '../services/ReminderManager': { ReminderManager: { async refresh() {} } },
     '../services/SystemRepositoryService': { SystemRepositoryService: { ensure: () => initialization } },
