@@ -625,10 +625,6 @@
       "value": "App folder"
     },
     {
-      "name": "text_apply_configuration",
-      "value": "Apply Configuration"
-    },
-    {
       "name": "text_apply_file",
       "value": "Apply File"
     },
@@ -673,10 +669,6 @@
       "value": "Back"
     },
     {
-      "name": "text_back_to_org_tasks",
-      "value": "Back to Org Tasks"
-    },
-    {
       "name": "text_backstage",
       "value": "Backstage."
     },
@@ -686,7 +678,7 @@
     },
     {
       "name": "text_backup_configuration_failed_please_try_again",
-      "value": "Backup configuration failed, please try again"
+      "value": "Backing up failed, please try again"
     },
     {
       "name": "text_basic_information",
@@ -794,7 +786,7 @@
     },
     {
       "name": "text_cannot_select_profile_please_try_again",
-      "value": "Cannot select profile, please try again"
+      "value": "Cannot select the backup file, please try again"
     },
     {
       "name": "text_card_preview",
@@ -851,10 +843,6 @@
     {
       "name": "text_changed_content_please_cancel_editing_and_reload",
       "value": "Changed content, please cancel editing and reload and try again."
-    },
-    {
-      "name": "text_changes_in_the_configuration_or_directory_please",
-      "value": "Changes in the configuration or directory, please preview"
     },
     {
       "name": "text_chapter_operations",
@@ -1013,18 +1001,6 @@
       "value": "Completion date %1$s"
     },
     {
-      "name": "text_configure_applied_cannot_return_org_tasks_for",
-      "value": "Configure applied, cannot return Org Tasks for the time being"
-    },
-    {
-      "name": "text_configure_cannot_temporarily_import",
-      "value": "Configure cannot temporarily import"
-    },
-    {
-      "name": "text_configure_imported",
-      "value": "Configure Imported"
-    },
-    {
       "name": "text_configured_repository",
       "value": "Configured repository"
     },
@@ -1141,20 +1117,12 @@
       "value": "Could not open the map, please confirm that the corresponding application has been installed and try again."
     },
     {
-      "name": "text_could_not_open_this_configuration_please_check",
-      "value": "Could not open this configuration, please check the file and reopen it"
-    },
-    {
       "name": "text_could_not_read_the_template_please_try",
       "value": "Could not read the %1$s template, please try again"
     },
     {
       "name": "text_could_not_recognize_this_card_please_press",
       "value": "Could not recognize this card, please press the card from the desktop long to edit"
-    },
-    {
-      "name": "text_could_not_recognize_this_configuration",
-      "value": "Could not recognize this configuration"
     },
     {
       "name": "text_couldn_t_apply_to_this_target",
@@ -1246,7 +1214,7 @@
     },
     {
       "name": "text_couldn_t_read_the_settings_file_check",
-      "value": "Couldn't read the settings file. Check that it is still accessible."
+      "value": "Cannot read the backup file. Check that it is still accessible."
     },
     {
       "name": "text_couldn_t_save_the_note",
@@ -1355,10 +1323,6 @@
     {
       "name": "text_customary_missions",
       "value": "Habits"
-    },
-    {
-      "name": "text_customised_task_status",
-      "value": "Customised Task Status"
     },
     {
       "name": "text_cut_off",
@@ -1753,12 +1717,8 @@
       "value": "Failed"
     },
     {
-      "name": "text_failed_to_close_import_page_please_try",
-      "value": "Failed to close import page, please try again"
-    },
-    {
       "name": "text_failed_to_close_profile",
-      "value": "Failed to close profile"
+      "value": "Failed to close the backup file"
     },
     {
       "name": "text_failed_to_create_preview",
@@ -2041,12 +2001,12 @@
       "value": "Implementation Success"
     },
     {
-      "name": "text_import_backup_configuration",
-      "value": "Import Backup Configuration"
+      "name": "text_import",
+      "value": "Import"
     },
     {
-      "name": "text_import_configuration",
-      "value": "Import Configuration"
+      "name": "text_import_backup_configuration",
+      "value": "Import Backup Configuration"
     },
     {
       "name": "text_in_the_future_perhaps_the_file_is",
@@ -2461,10 +2421,6 @@
       "value": "%1$s: More"
     },
     {
-      "name": "text_more_2",
-      "value": "More"
-    },
-    {
       "name": "text_more_document_operations",
       "value": "More Document Operations"
     },
@@ -2693,10 +2649,6 @@
       "value": "No priority"
     },
     {
-      "name": "text_no_repository_in_file",
-      "value": "No repository in file"
-    },
-    {
       "name": "text_no_repository_yet",
       "value": "No repository yet."
     },
@@ -2817,10 +2769,6 @@
       "value": "Once a file is synchronized, the records will be shown here."
     },
     {
-      "name": "text_one",
-      "value": "One."
-    },
-    {
       "name": "text_one_extension",
       "value": "Advance once"
     },
@@ -2885,16 +2833,8 @@
       "value": "Order saved, reading the latest content failed, reload"
     },
     {
-      "name": "text_org_tasks_configuration_file",
-      "value": "Org Tasks Configuration File"
-    },
-    {
       "name": "text_org_tasks_configuration_not_recognized",
       "value": "Org Tasks Configuration Not Recognized"
-    },
-    {
-      "name": "text_org_tasks_settings",
-      "value": "Org Tasks settings-"
     },
     {
       "name": "text_organisation",
@@ -2923,10 +2863,6 @@
     {
       "name": "text_other_agreements",
       "value": "Other link type"
-    },
-    {
-      "name": "text_other_configurations",
-      "value": "Other configurations"
     },
     {
       "name": "text_overdue_days",
@@ -3181,10 +3117,6 @@
       "value": "Profile cannot exceed 64 KB"
     },
     {
-      "name": "text_profile_saved",
-      "value": "Profile saved"
-    },
-    {
       "name": "text_project",
       "value": "Project"
     },
@@ -3271,10 +3203,6 @@
     {
       "name": "text_reading_candidate_failed",
       "value": "Reading candidate failed"
-    },
-    {
-      "name": "text_reading_configuration",
-      "value": "Reading configuration"
     },
     {
       "name": "text_reading_configuration_failed",
@@ -3617,10 +3545,6 @@
       "value": "Repository synchronized"
     },
     {
-      "name": "text_repository_to_import",
-      "value": "Repository to import"
-    },
-    {
       "name": "text_request_for_notification_of_authorization_failed",
       "value": "Request for notification of authorization failed"
     },
@@ -3751,10 +3675,6 @@
     {
       "name": "text_save_changes_to_local_directories_and_switch",
       "value": "Save changes to local directories and switch to local repository"
-    },
-    {
-      "name": "text_save_configuration_failed_re_prefer",
-      "value": "Save configuration failed, re-prefer"
     },
     {
       "name": "text_save_failed",
@@ -3897,10 +3817,6 @@
       "value": "Choose a tag to filter notes on the widget"
     },
     {
-      "name": "text_select_the_configuration_text_file_in_64",
-      "value": "Select the configuration text file in 64 KB"
-    },
-    {
       "name": "text_select_the_corresponding_node",
       "value": "Select the corresponding node"
     },
@@ -3915,10 +3831,6 @@
     {
       "name": "text_select_the_item_root_position",
       "value": "Select the item %1$s root position"
-    },
-    {
-      "name": "text_select_the_utf_8_configuration_text_file",
-      "value": "Select the UTF-8 configuration text file within 64 KB"
     },
     {
       "name": "text_select_this_target",
@@ -5005,10 +4917,6 @@
       "value": "Uncategorized"
     },
     {
-      "name": "text_unconfigured",
-      "value": "Unconfigured"
-    },
-    {
       "name": "text_undefined_data_set",
       "value": "Undefined data set: %1$s"
     },
@@ -5197,10 +5105,6 @@
       "value": "Wed"
     },
     {
-      "name": "text_when_applied_the_file_entry_task_status",
-      "value": "When applied, the file entry, task status and presentation are updated, and the repository is updated or added to the local directory."
-    },
-    {
       "name": "text_when_you_select_a_notebook_the_records",
       "value": "When you select a notebook, the records are displayed at the corresponding entry point."
     },
@@ -5214,7 +5118,7 @@
     },
     {
       "name": "text_writing_profile_failed",
-      "value": "Writing profile failed"
+      "value": "Writing the backup file failed"
     },
     {
       "name": "text_writing_to_local_storage_failed",
@@ -5271,6 +5175,46 @@
     {
       "name": "privacy_consent_required",
       "value": "Open Org Tasks and review the Privacy Policy first."
+    },
+    {
+      "name": "text_backup_file",
+      "value": "Backup file"
+    },
+    {
+      "name": "text_backup_file_title",
+      "value": "Org Tasks backup-"
+    },
+    {
+      "name": "text_backup_saved_with_count",
+      "value": "Backed up %1$s files"
+    },
+    {
+      "name": "text_backup_unsynced_title",
+      "value": "Unsynced local changes"
+    },
+    {
+      "name": "text_backup_unsynced_message",
+      "value": "The backup includes local changes that have not been synced yet."
+    },
+    {
+      "name": "text_backup_continue_export",
+      "value": "Export anyway"
+    },
+    {
+      "name": "text_backup_import_overwrite",
+      "value": "Importing overwrites the current settings and local Org files. This cannot be undone."
+    },
+    {
+      "name": "text_backup_import_confirm",
+      "value": "Import"
+    },
+    {
+      "name": "text_backup_imported",
+      "value": "Backup imported"
+    },
+    {
+      "name": "text_backup_import_failed",
+      "value": "Importing the backup failed, please try again"
     }
   ]
 }

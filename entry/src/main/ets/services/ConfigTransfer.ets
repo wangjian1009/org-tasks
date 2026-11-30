@@ -19,13 +19,14 @@ import { TaskReminderConfiguration, TaskReminderSettings } from './TaskReminderS
 import { DEFAULT_EVENT_DURATION_MINUTES } from './CalendarEventProjection'
 import { ReminderManager } from './ReminderManager'
 import { CredentialService } from './CredentialService'
-import { NativeCoreService } from './NativeCoreService'
+import { CoreBackupPackResult, NativeCoreService, unpackBackup } from './NativeCoreService'
 import { RepositorySyncService } from './RepositorySyncService'
 
 const FORMAT = 'org-tasks-config'
 const VERSION = 1
 const MAX_BYTES = 64 * 1024
-export const CONFIG_FILE_EXTENSION = '.orgtasks'
+export const BACKUP_FILE_EXTENSION = '.zip'
+const STAGED_BACKUP_NAME = 'backup' + BACKUP_FILE_EXTENSION
 
 
 export interface TransferRepository {
@@ -64,11 +65,6 @@ export interface ConfigDocument {
   format: string
   version: number
   settings: TransferSettings
-}
-
-export interface ConfigImportPreview {
-  document: ConfigDocument
-  warnings: string[]
 }
 
 interface ImportPlan {
@@ -173,8 +169,8 @@ export class ConfigTransfer {
   static async selectFile(context: common.UIAbilityContext): Promise<string | undefined> {
     const options = new picker.DocumentSelectOptions()
     options.maxSelectNumber = 1
-    const label = localizedText($r('app.string.text_org_tasks_configuration_file'))
-    options.fileSuffixFilters = [`${label}|${CONFIG_FILE_EXTENSION}`]
+    const label = localizedText($r('app.string.text_backup_file'))
+    options.fileSuffixFilters = [`${label}|${BACKUP_FILE_EXTENSION}`]
     const files = await new picker.DocumentViewPicker(context).select(options)
     return files[0]
   }
@@ -200,21 +196,24 @@ export class ConfigTransfer {
     return encoded
   }
 
-  static async preview(context: Context, text: string): Promise<ConfigImportPreview> {
-    const document = await decodeConfiguration(text)
-    const current = await AppConfigService.load(context, false)
-    const plan = await ConfigTransfer.plan(context, current, document)
-    return { document, warnings: plan.warnings }
+  // 打包应用配置与全部仓库的 Org 文件；仓库与文件清单由 Core 扫描，宿主只提供输出路径。
+  static async packBackup(context: Context, outputPath: string): Promise<CoreBackupPackResult> {
+    const config = await AppConfigService.load(context, false)
+    const workspace = await NativeCoreService.workspaceFor(config.repos, config.todoDefaults, config.coreSettings)
+    return await workspace.backupPack(await ConfigTransfer.exportText(context), outputPath)
   }
 
-  static apply(context: Context, preview: ConfigImportPreview): Promise<void> {
-    return ConfigTransfer.writeConfiguration(context, preview.document.settings.preferences, async (current: AppConfig): Promise<AppConfig> => {
-      const plan = await ConfigTransfer.plan(context, current, preview.document)
-      if (JSON.stringify(plan.warnings) !== JSON.stringify(preview.warnings)) {
-        throw new Error(localizedText($r('app.string.text_changes_in_the_configuration_or_directory_please')))
-      }
-      return plan.config
-    })
+  // 解包备份：Org 文件由 Core 写回记录的仓库目录，配置写入应用设置后返回待处理提示。
+  static async importBackup(context: Context, zipPath: string): Promise<string[]> {
+    const document = await decodeConfiguration(await unpackBackup(zipPath))
+    const warnings: string[] = []
+    await ConfigTransfer.writeConfiguration(context, document.settings.preferences,
+      async (current: AppConfig): Promise<AppConfig> => {
+        const plan = await ConfigTransfer.plan(context, current, document)
+        for (const warning of plan.warnings) warnings.push(warning)
+        return plan.config
+      })
+    return warnings
   }
 
   static reset(context: Context): Promise<void> {
@@ -317,60 +316,67 @@ export class ConfigTransfer {
     return { config, warnings }
   }
 
-  static async readFile(uri: string): Promise<string> {
-    let file: fileIo.File | undefined
+  // 在应用缓存中创建一次性备份目录；创建失败按无法读写备份文件处理。
+  private static async stagingDirectory(context: Context): Promise<string> {
     try {
-      file = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY)
-      const stat = await fileIo.stat(file.fd)
-      if (!stat.isFile() || stat.size > MAX_BYTES) throw new Error(localizedText($r('app.string.text_select_the_configuration_text_file_in_64')))
-      const bytes = new Uint8Array(MAX_BYTES + 1)
-      let offset = 0
-      while (offset < bytes.byteLength) {
-        const chunk = new ArrayBuffer(bytes.byteLength - offset)
-        const read = await fileIo.read(file.fd, chunk)
-        if (read === 0) break
-        bytes.set(new Uint8Array(chunk, 0, read), offset)
-        offset += read
-      }
-      if (offset > MAX_BYTES) throw new Error(localizedText($r('app.string.text_profile_cannot_exceed_64_kb')))
-      return util.TextDecoder.create('utf-8', { fatal: true }).decodeToString(bytes.subarray(0, offset))
+      return await fileIo.mkdtemp(context.cacheDir + '/org-tasks-backup-XXXXXX')
     } catch (_) {
-      throw new Error(localizedText($r('app.string.text_select_the_utf_8_configuration_text_file')))
+      throw new Error(localizedText($r('app.string.text_couldn_t_read_the_settings_file_check')))
+    }
+  }
+
+  // 系统选择器只授予 URI；复制到应用缓存后 Core 才能按路径解包。
+  static async stageBackup(context: Context, uri: string): Promise<string> {
+    const directory = await ConfigTransfer.stagingDirectory(context)
+    const path = directory + '/' + STAGED_BACKUP_NAME
+    let source: fileIo.File | undefined = undefined
+    try {
+      source = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY)
+      if (!(await fileIo.stat(source.fd)).isFile()) throw new Error(localizedText($r('app.string.text_couldn_t_read_the_settings_file_check')))
+      await fileIo.copyFile(source.fd, path)
+      return path
+    } catch (_) {
+      await ConfigTransfer.discardStaged(path)
+      throw new Error(localizedText($r('app.string.text_couldn_t_read_the_settings_file_check')))
     } finally {
-      if (file) {
-        try { await fileIo.close(file) }
-        catch (_) { throw new Error(localizedText($r('app.string.text_failed_to_close_profile'))) }
+      if (source) {
+        try { await fileIo.close(source) }
+        catch (_) { /* 复制失败时缓存目录已清理。 */ }
       }
     }
   }
 
-  static async writeFile(uri: string, text: string): Promise<void> {
-    const buffer = util.TextEncoder.create().encodeInto(text).buffer
-    let file: fileIo.File | undefined
+  // 清理缓存中的备份副本；目录已被系统清理时忽略。
+  static async discardStaged(path: string): Promise<void> {
+    const directory = path.substring(0, path.lastIndexOf('/'))
+    try { await fileIo.rmdir(directory) } catch (_) { /* 缓存目录可能已不存在。 */ }
+  }
+
+  // 导出使用的缓存 zip 路径；文件名以设备本地时间命名。
+  static async backupPath(context: Context, title: string): Promise<string> {
+    const directory = await ConfigTransfer.stagingDirectory(context)
+    return directory + '/' + title + BACKUP_FILE_EXTENSION
+  }
+
+  // 把缓存中的备份写入系统文档保存器选择的目标。
+  static async saveBackup(uri: string, zipPath: string): Promise<void> {
+    let destination: fileIo.File | undefined = undefined
     try {
-      file = await fileIo.open(uri, fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC)
-      let offset = 0
-      while (offset < buffer.byteLength) {
-        const written = await fileIo.write(file.fd, buffer.slice(offset))
-        if (written <= 0) throw new Error(localizedText($r('app.string.text_writing_profile_failed')))
-        offset += written
-      }
+      destination = await fileIo.open(uri, fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC)
+      await fileIo.copyFile(zipPath, destination.fd)
     } catch (_) {
       throw new Error(localizedText($r('app.string.text_writing_profile_failed')))
     } finally {
-      if (file) {
-        try { await fileIo.close(file) }
+      if (destination) {
+        try { await fileIo.close(destination) }
         catch (_) { throw new Error(localizedText($r('app.string.text_failed_to_close_profile'))) }
       }
     }
   }
 
-  static async shareBackup(context: common.UIAbilityContext, title: string, text: string): Promise<void> {
+  static async shareBackup(context: common.UIAbilityContext, title: string, zipPath: string): Promise<void> {
     try {
-      const directory = await fileIo.mkdtemp(context.cacheDir + '/org-tasks-config-XXXXXX')
-      const path = directory + '/' + title + CONFIG_FILE_EXTENSION
-      await ConfigTransfer.writeFile(path, text)
-      const data = new systemShare.SharedData({ utd: 'general.file', title, uri: fileUri.getUriFromPath(path) })
+      const data = new systemShare.SharedData({ utd: 'general.zip-archive', title, uri: fileUri.getUriFromPath(zipPath) })
       const controller = new systemShare.ShareController(data)
       await controller.show(context, { selectionMode: systemShare.SelectionMode.SINGLE })
     } catch (_) { throw new Error(localizedText($r('app.string.text_failed_to_open_system_share'))) }
@@ -379,6 +385,6 @@ export class ConfigTransfer {
   static backupTitle(date: Date = new Date()): string {
     const time = [date.getHours(), date.getMinutes(), date.getSeconds()]
       .map((value: number): string => value.toString().padStart(2, '0')).join('-')
-    return localizedText($r('app.string.text_org_tasks_settings')) + localDate(date) + '_' + time
+    return localizedText($r('app.string.text_backup_file_title')) + localDate(date) + '_' + time
   }
 }

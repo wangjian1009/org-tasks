@@ -1003,6 +1003,49 @@ Core 在仓库锁内校验版本并执行可恢复事务。提交成功后更新
 
 通知仍不属于查询协议。文件服务根据普通读取或提交推送的事实与受保护基线比较，通知 process 维护贡献集合，宿主只消费快照与差量。 ~CoreNotification~ 新增 ~SyncBaselineUnavailable~ ，包含仓库 ID 与脱敏原因；有效副本可恢复时修复，无法恢复则阻止同步，不伪造空基线。
 
+* 备份打包与恢复
+
+** 导出
+
+~OrgWorkspace.backup_pack(config_yaml, output_path).await~ 把宿主生成的配置 YAML 与 workspace 上全部已配置仓库（含系统仓库）的 Org 文件写入 ~output_path~ 指定的 zip。打包提交为独占命令屏障，与查询、修改和同步互斥；Core 逐仓库取得锁后扫描 Org 文件原文，仓库集合与文件清单由 Core 收集，宿主只提供配置 YAML 和目标路径，不传递文件字节。备份保留仓库全部 Org 文件，不受任务扫描忽略规则影响； ~.sync/~ 同步元数据与非 Org 文件不进入备份包。
+
+#+begin_src rust
+impl OrgWorkspace {
+    pub async fn backup_pack(&self, config_yaml: &str, output_path: &Path)
+        -> Result<BackupPackResult, CoreError>;
+}
+
+pub struct BackupPackResult {
+    pub file_count: usize,
+    pub total_bytes: u64,
+}
+#+end_src
+
+~file_count~ 与 ~total_bytes~ 只统计写入包内的 Org 文件数量和原文字节数，供宿主展示备份规模。
+
+备份包结构：
+
+#+begin_example
+<name>.zip
+├── config.orgtasks
+├── repositories.txt
+└── files/
+    └── <repo-id>/
+        └── <relative-path>.org
+#+end_example
+
+~config.orgtasks~ 保持现有 YAML 格式，不含密码。 ~repositories.txt~ 每行以制表符分隔记录仓库 ID 与根目录绝对路径。Org 文件按其仓库内相对路径保存，仓库以其 ID 区分。打包拒绝空配置、相对仓库根目录、含路径分隔符或制表符的仓库 ID，以及越出仓库根目录的文件相对路径。
+
+** 导入
+
+~backup_unpack(zip_path)~ 是独立函数，不依赖 Workspace：解包 zip，按 ~repositories.txt~ 把 Org 文件写回记录的原始绝对路径，返回包内配置 YAML 原文。函数不读取也不修改应用设置，配置的解析、校验与写入由宿主完成，见 [[file:../harmony/配置项设计.org::*配置备份与恢复][配置项设计]]。
+
+#+begin_src rust
+pub fn backup_unpack(zip_path: &Path) -> Result<String, CoreError>;
+#+end_src
+
+缺少 ~config.orgtasks~ 、清单格式无效或含重复仓库、清单根目录为相对路径、文件所属仓库未在清单中登记，以及相对路径越出仓库根目录时返回错误。恢复只写入清单登记的目录并按需创建父目录，不删除该目录中备份包未包含的文件。
+
 * 日志备份与单文件本地解决
 
 ~OrgRepo.webdav_history()~ 只读取不可变的完成记录； ~history_summaries()~ 与 ~history_detail(sync_id)~ 从该记录取得固定结果，不读取当前任务树推导“已解决”。 ~history_file~ 保留原文和旧布局兼容读取。手机日志展开项仅在 ~Deleted~ 文件具有 ~deleted_archive~ 时返回 ~backup~ 供阅读；其他状态没有进入箭头，错误独立展示。当前冲突处理统一使用普通操作组，不通过历史记录选择写入。

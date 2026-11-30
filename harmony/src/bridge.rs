@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::ffi::CString;
+use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use org_tasks_core::webdav::{
@@ -983,6 +984,23 @@ pub fn test_webdav_connection(
                 CoreError::InvalidState("WebDAV 目录检查失败，请确认地址指向支持 WebDAV 的目录")
             }
         })
+}
+
+/// 打包 workspace 上全部仓库的 Org 文件与宿主配置为一个 zip；bridge 只转发路径与配置文本。
+pub fn workspace_backup_pack(
+    handle: u64,
+    config_yaml: String,
+    output_path: String,
+) -> Result<String, CoreError> {
+    let workspace = workspace_for_handle(handle)?;
+    let result = runtime(handle)?
+        .block_on(workspace.backup_pack(&config_yaml, Path::new(&output_path)))?;
+    encode(&result)
+}
+
+/// 解包备份 zip：Org 文件写回记录的仓库目录，返回包内配置 YAML 交宿主写入应用设置。
+pub fn backup_unpack(zip_path: String) -> Result<String, CoreError> {
+    org_tasks_core::backup_unpack(Path::new(&zip_path))
 }
 
 fn state_options(

@@ -13,7 +13,7 @@ import { common } from '@kit.AbilityKit'
 import { picker } from '@kit.CoreFileKit'
 import { AppConfig, AppLinkAssociation, AppLinkCatalogEntry, DEFAULT_CONFIG, RepoConfig } from '../models/OrgTask'
 import { AppConfigService } from '../services/AppConfigService'
-import { CONFIG_FILE_EXTENSION, ConfigTransfer } from '../services/ConfigTransfer'
+import { BACKUP_FILE_EXTENSION, ConfigTransfer } from '../services/ConfigTransfer'
 import { AppDataManager } from '../services/AppDataManager'
 import { AppLinkManager, AppLinkTargetStatus, appLinkName } from '../services/AppLinkService'
 import { CoreBridgeError, coreErrorMessage, NativeCoreService, CoreTaskState, CoreSettingsObject } from '../services/NativeCoreService'
@@ -34,6 +34,7 @@ import { isSystemRepository } from '../models/SystemRepository'
 import { NotificationPermissionService, NotificationPermissionState } from '../services/NotificationPermissionService'
 import { AppLanguage, loadAppLanguage, saveAppLanguage } from '../services/AppLanguage'
 import { PrivacyConsentService } from '../services/PrivacyConsentService'
+import { NotificationManager } from '../services/NotificationManager'
 
 interface SettingsParams { section?: string }
 
@@ -91,6 +92,7 @@ struct Settings {
   private notificationRevision: number = 0
   private notificationVisible: boolean = false
   private notificationTimer: number = -1
+  private backupImportStarted: boolean = false
   private stopExternalGuard: (() => void) | undefined = undefined
 
   onPageShow() {
@@ -104,6 +106,7 @@ struct Settings {
     this.reminderSummary = ReminderManager.summary()
     this.notificationVisible = true
     this.load()
+    this.startExternalImport()
     this.loadLanguage()
     this.loadNotificationState()
     this.loadCalendarState()
@@ -496,8 +499,13 @@ struct Settings {
   @Builder
   homepage() {
     SettingsGroup({ title: localizedText($r('app.string.text_data_sync')) }) {
-      SettingsRow({ title: localizedText($r('app.string.text_repositories')), value: localizedText($r('app.string.text_individual'), String(this.config.repos.filter(repo => !isSystemRepository(repo)).length)), icon: $r('app.media.nav_repository'), divider: false,
+      SettingsRow({ title: localizedText($r('app.string.text_repositories')), value: localizedText($r('app.string.text_individual'), String(this.config.repos.filter(repo => !isSystemRepository(repo)).length)), icon: $r('app.media.nav_repository'),
         action: (): void => { this.openSection('存储库') } })
+      Row({ space: 8 }) {
+        this.dataActionButton($r('app.media.ui_sync_upload'), $r('app.string.text_backup'), false, (): void => { this.backupConfiguration() })
+        this.dataActionButton($r('app.media.ui_sync_download'), $r('app.string.text_import'), false, (): void => { this.importConfiguration() })
+        this.dataActionButton($r('app.media.ui_reset'), $r('app.string.text_reset'), true, (): void => { this.confirmReset() })
+      }.width('100%').padding(12)
     }
     SettingsGroup({ title: localizedText($r('app.string.text_tasks_and_notes')) }) {
       SettingsRow({ title: localizedText($r('app.string.text_notebook_shortcuts')), icon: $r('app.media.ui_folder'), action: (): void => { this.openSection('文件入口') } })
@@ -538,32 +546,92 @@ struct Settings {
     }
   }
 
-  private settingsMenu(): PopupMenuItem[] {
-    return [
-      { title: localizedText($r('app.string.text_backup')), action: (): void => { this.backupConfiguration() } },
-      { title: localizedText($r('app.string.text_import_backup_configuration')), action: (): void => { this.importConfiguration() } },
-      { title: localizedText($r('app.string.text_reset')), dangerous: true, action: (): void => { this.confirmReset() } }
-    ]
+  @Builder
+  dataActionButton(icon: Resource, label: Resource, danger: boolean, action: () => void) {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      Column({ space: 6 }) {
+        Image(icon).width(20).height(20).accessibilityLevel('no')
+        Text(localizedText(label)).fontSize(13).fontColor(danger ? UiColor.error : UiColor.text)
+      }.width('100%').alignItems(HorizontalAlign.Center)
+    }.layoutWeight(1).height(64).backgroundColor(UiColor.field).borderRadius(10)
+    .enabled(!this.saving).opacity(this.saving ? 0.6 : 1)
+    .accessibilityText(localizedText(label))
+    .onClick((): void => { action() })
   }
 
   private async importConfiguration(): Promise<void> {
     if (this.saving) return
     this.saving = true
     this.message = ''
-    const ui = this.getUIContext()
     const source = PageNavigator.shared.path
+    let uri: string | undefined = undefined
     try {
-      const uri = await ConfigTransfer.selectFile(ui.getHostContext()! as common.UIAbilityContext)
-      if (!uri || PageNavigator.shared.path !== source) return
-      await this.preferenceSave.flush()
-      if (PageNavigator.shared.path === source) {
-        await PageNavigator.shared.pushPage(ui, { url: 'pages/ConfigImport', params: { configImportUri: uri } })
-      }
+      uri = await ConfigTransfer.selectFile(this.getUIContext().getHostContext()! as common.UIAbilityContext)
     } catch (_) {
       if (PageNavigator.shared.path === source) {
         this.message = localizedText($r('app.string.text_cannot_select_profile_please_try_again'))
       }
     } finally { this.saving = false }
+    if (uri && PageNavigator.shared.path === source) await this.importBackup(uri)
+  }
+
+  // 系统文件管理用我的待办打开备份时，主窗口直接进入同一导入流程。
+  private startExternalImport(): void {
+    if (this.backupImportStarted) return
+    const uri = AppStorage.get<string>('backupImportUri')
+    if (!uri) return
+    AppStorage.delete('backupImportUri')
+    this.backupImportStarted = true
+    this.importBackup(uri)
+  }
+
+  private async importBackup(uri: string): Promise<void> {
+    if (this.saving) return
+    this.saving = true
+    this.message = ''
+    const ui = this.getUIContext()
+    const context = ui.getHostContext()! as common.UIAbilityContext
+    const source = PageNavigator.shared.path
+    let staged = ''
+    try {
+      staged = await ConfigTransfer.stageBackup(context, uri)
+      if (await AppConfigService.hasUserRepositories(context) && !await this.confirmOverwriteImport()) return
+      await this.preferenceSave.flush()
+      // Core 先把 Org 文件写回记录的仓库目录，配置随后写入应用设置。
+      const warnings = await ConfigTransfer.importBackup(context, staged)
+      await this.load()
+      if (PageNavigator.shared.path !== source) return
+      if (warnings.length > 0) this.showImportWarnings(warnings)
+      else ui.getPromptAction().showToast({ message: localizedText($r('app.string.text_backup_imported')) })
+    } catch (error) {
+      if (PageNavigator.shared.path === source) {
+        this.message = (error as Error).message || localizedText($r('app.string.text_backup_import_failed'))
+      }
+    } finally {
+      if (staged) await ConfigTransfer.discardStaged(staged)
+      this.saving = false
+    }
+  }
+
+  private confirmOverwriteImport(): Promise<boolean> {
+    return new Promise<boolean>((resolve: (value: boolean) => void): void => {
+      showDangerousConfirmation(this.getUIContext(), {
+        title: localizedText($r('app.string.text_import_backup_configuration')),
+        message: localizedText($r('app.string.text_backup_import_overwrite')),
+        confirmLabel: localizedText($r('app.string.text_backup_import_confirm')),
+        onConfirm: (): void => { resolve(true) },
+        onCancel: (): void => { resolve(false) }
+      })
+    })
+  }
+
+  private showImportWarnings(warnings: string[]): void {
+    this.getUIContext().showAlertDialog({
+      title: localizedText($r('app.string.text_needs_processing_after_import')),
+      message: warnings.join('\n'),
+      autoCancel: true,
+      confirm: { value: localizedText($r('app.string.text_ok')), action: (): void => {} }
+    })
   }
 
   private confirmReset(): void {
@@ -588,8 +656,11 @@ struct Settings {
     if (this.saving) return
     this.saving = true
     this.message = ''
+    let zipPath = ''
     try {
-      let destination: number
+      const context = this.getUIContext().getHostContext()! as common.UIAbilityContext
+      if (await NotificationManager.hasUnsyncedChanges() && !await this.confirmUnsyncedBackup()) return
+      let destination: number = -1
       try {
         const choice = await this.getUIContext().getPromptAction().showActionMenu({
           title: localizedText($r('app.string.text_backup')), buttons: [
@@ -599,22 +670,44 @@ struct Settings {
         })
         destination = choice.index
       } catch (_) { return }
-      const context = this.getUIContext().getHostContext()! as common.UIAbilityContext
       const title = ConfigTransfer.backupTitle()
-      const text = await ConfigTransfer.exportText(context)
+      zipPath = await ConfigTransfer.backupPath(context, title)
+      const packed = await ConfigTransfer.packBackup(context, zipPath)
       if (destination === 0) {
         const options = new picker.DocumentSaveOptions()
-        options.newFileNames = [title + CONFIG_FILE_EXTENSION]
+        options.newFileNames = [title + BACKUP_FILE_EXTENSION]
         const result = await new picker.DocumentViewPicker(context).save(options)
         if (result.length > 0) {
-          await ConfigTransfer.writeFile(result[0], text)
-          this.getUIContext().getPromptAction().showToast({ message: localizedText($r('app.string.text_profile_saved')) })
+          await ConfigTransfer.saveBackup(result[0], zipPath)
+          await ConfigTransfer.discardStaged(zipPath)
+          zipPath = ''
+          this.getUIContext().getPromptAction().showToast({
+            message: localizedText($r('app.string.text_backup_saved_with_count'), `${packed.fileCount}`)
+          })
         }
       } else if (destination === 1) {
-        await ConfigTransfer.shareBackup(context, title, text)
+        // 分享面板持有缓存副本的 URI，导出后不立即清理。
+        await ConfigTransfer.shareBackup(context, title, zipPath)
+        zipPath = ''
       }
     } catch (_) { this.message = localizedText($r('app.string.text_backup_configuration_failed_please_try_again')) }
-    finally { this.saving = false }
+    finally {
+      if (zipPath) await ConfigTransfer.discardStaged(zipPath)
+      this.saving = false
+    }
+  }
+
+  private confirmUnsyncedBackup(): Promise<boolean> {
+    return new Promise<boolean>((resolve: (value: boolean) => void): void => {
+      this.getUIContext().showAlertDialog({
+        title: localizedText($r('app.string.text_backup_unsynced_title')),
+        message: localizedText($r('app.string.text_backup_unsynced_message')),
+        autoCancel: true,
+        cancel: (): void => { resolve(false) },
+        primaryButton: { value: localizedText($r('app.string.text_cancel')), defaultFocus: true, action: (): void => { resolve(false) } },
+        secondaryButton: { value: localizedText($r('app.string.text_backup_continue_export')), action: (): void => { resolve(true) } }
+      })
+    })
   }
 
   private changeReminder(enabled: boolean): void {
@@ -833,7 +926,6 @@ struct Settings {
     Column() {
       AppShell({ title: this.sectionTitle(), activeRoute: 'pages/Settings', drawerOpen: $drawerOpen,
         back: this.section.length > 0 || PageNavigator.shared.path.depth > 1, busy: this.saving || this.categoryBusy || this.filePickerBusy || this.appLinkBusy || this.appLinkPickerBusy,
-        actionLabel: this.loaded && !this.section ? localizedText($r('app.string.text_more_2')) : '', actionMenuItems: this.settingsMenu(),
         backAction: (): void => { this.onBackPress() }, titleIcon: $r('app.media.nav_settings') }) {
         Column() {
           MessageBar({ message: this.message, error: true })

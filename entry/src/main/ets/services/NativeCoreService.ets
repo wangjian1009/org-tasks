@@ -87,6 +87,8 @@ import {
   SyncTriggerReason,
   RepoRemoteChange as NativeRepoRemoteChange,
   RepoSyncResult as NativeRepoSyncResult,
+  BackupPackResult as NativeBackupPackResult,
+  unpackBackup as nativeUnpackBackup,
   SyncRecordDetail as NativeSyncRecordDetail,
   SyncFileRecord as NativeSyncFileRecord,
   SyncHistoryError as NativeSyncHistoryError,
@@ -232,6 +234,9 @@ export type CoreNotificationUpdate = NativeNotificationUpdate
 export type CoreNotificationChange = NativeNotificationChange
 export type CoreNotificationScope = NativeNotificationScope
 export type CoreRepositoryRootStatus = NativeRepositoryRootStatus
+export type CoreBackupPackResult = NativeBackupPackResult
+// 备份 zip 由 Core 直接写回原仓库目录，宿主只接收包内配置 YAML。
+export function unpackBackup(zipPath: string): Promise<string> { return nativeUnpackBackup(zipPath) }
 export type CoreRepositoryRootMissingNotification = NativeRepositoryRootMissingNotification
 export type CoreSyncBaselineUnavailableNotification = NativeSyncBaselineUnavailableNotification
 export type CoreNotification = NativeCoreNotification
@@ -372,6 +377,10 @@ export class CoreWorkspace {
 
   async configureRepositoryRoots(roots: string[]): Promise<CoreRepositoryRootStatus[]> {
     return await this.native.configureRepositoryRoots(roots)
+  }
+
+  async backupPack(configYaml: string, outputPath: string): Promise<CoreBackupPackResult> {
+    return await this.native.backupPack(configYaml, outputPath)
   }
 
   async validateRepository(rootDirectory: string): Promise<void> {

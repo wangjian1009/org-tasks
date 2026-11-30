@@ -49,6 +49,12 @@ N-API 对象继续按既有引用计数保持会话存活。最后一个引用�
 
 ~validateConfiguration({ todoDefaults?, coreSettings? }): Promise<CoreSettings>~ 是独立 native 函数，在 worker 中使用 Core 校验 TODO 声明与附加状态，并返回规范化的 CoreSettings。省略 coreSettings 时返回 Rust 默认值；兼容旧 Cancle 输入。AppConfigService 的读取迁移、保存校验及设置页草稿校验均使用该入口，不创建临时 Workspace，也不提前改变活动 Workspace 的设置。
 
+* 备份打包与恢复
+
+~Workspace.backupPack(configYaml, outputPath)~ 在独占命令屏障内调用 Core 的 ~backup_pack~ ，把宿主生成的配置 YAML 与 workspace 上全部已配置仓库（含系统仓库）的 Org 文件写入 ~outputPath~ 指定的 zip，返回 ~BackupPackResult~ 的 ~fileCount~ 与 ~totalBytes~ 。 ~unpackBackup(zipPath)~ 是独立 native 函数，不依赖 Workspace，在 worker 中调用 Core 的 ~backup_unpack~ ，把 Org 文件写回包内清单记录的仓库目录，并原样返回配置 YAML 文本。
+
+bridge 只传递路径与文本，不编组文件字节，也不解释备份内容：仓库集合、文件清单与路径校验全部由 Core 完成。 ~unpackBackup~ 的返回值是 YAML 原文而非 JSON，C++ 不做结构化编组；解析、校验与写入 Preferences 由 ArkTS 完成。系统文件选择器只授予 URI，宿主先把文件复制到应用缓存，再把缓存路径交给 Core。备份包结构、配置字段与导入流程见 [[file:配置项设计.org::*配置备份与恢复][配置项设计]]，Core 签名与错误边界见 [[file:../core/接口文档.org::*备份打包与恢复][接口文档]]。
+
 * 公开接口
 
 #+begin_src ts
@@ -68,6 +74,7 @@ class Workspace {
   setTodoDefaults(settings: string): Promise<void>
   repos(): Promise<Repo[]>
   addRepo(rootDirectory: string): Promise<Repo>
+  backupPack(configYaml: string, outputPath: string): Promise<BackupPackResult>
   removeRepo(rootDirectory: string): Promise<void>
   validateRepository(rootDirectory: string): Promise<void>
   query(queries: CoreQuery[]): Promise<CoreQueryResult[]>
@@ -134,10 +141,15 @@ interface SyncOptions {
   excludedDirectories: string[]
   triggerReason?: SyncTriggerReason
 }
+interface BackupPackResult {
+  fileCount: number
+  totalBytes: number
+}
 
 function defaultTodoSettings(): Promise<string>
 function defaultSyncOptions(): Promise<SyncOptions>
 function normalizeSyncOptions(options: SyncOptions): Promise<SyncOptions>
+function unpackBackup(zipPath: string): Promise<string>
 #+end_src
 
 * Rust 与 TS 对照
@@ -168,6 +180,8 @@ function normalizeSyncOptions(options: SyncOptions): Promise<SyncOptions>
 | ~OrgWorkspace.sync_repos~ | ~workspace.syncRepos~ | 显式传入仓库 ID 列表、本轮原因及可选的 ~trashFile: OrgFileRef~ ，逐仓库返回结果。Harmony 使用系统仓库的 Core ID 和废纸篓相对路径组装此参数，开始时间由 Core 生成。 |
 | ~OrgWorkspace.query(&[CoreQuery])~ | ~workspace.query(queries)~ | 结构化请求数组在一次 worker 调用中透传 Core，按输入顺序返回任务及分类统计数组。 |
 | ~OrgWorkspace.set_todo_defaults(TodoConfig)~ | ~workspace.setTodoDefaults(settings)~ | 宿主编辑 Org 设置文本，Rust 构造 ~TodoConfig~ 。 |
+| ~OrgWorkspace.backup_pack~ | ~await workspace.backupPack(configYaml, outputPath)~ | Core 扫描全部已配置仓库并写入 zip；bridge 只传路径与配置文本，返回 ~fileCount~ 与 ~totalBytes~ 。 |
+| ~backup_unpack~ | ~await unpackBackup(zipPath)~ | 独立 native 函数，不依赖 Workspace；Org 文件由 Core 写回清单记录的目录，返回 YAML 原文，C++ 不做 JSON 编组。 |
 | ~OrgRepo.load()~ | ~repo.load()~ | 仅恢复稳定 ID；Core 原泛型返回类型保留为空集合，TS 只等待完成。 |
 | ~OrgRepo.load::<WebDavSyncPolicy>()~ 与 ~sync_history_summaries~ | ~await repo.history()~ | Core 从仓库 ~.sync/history~ 恢复已完成记录并生成执行结果、传输方向与冲突处理摘要；bridge 只编组字段，ArkTS 不读取控制目录。 |
 | ~sync_history_detail(history, sync_id)~ | ~await repo.historyDetail(syncId)~ | 按当前仓库的同步记录 ID 返回摘要、文件结果与已有错误消息；Core 计算冲突解决状态，不返回源内容快照。 |

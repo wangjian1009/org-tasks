@@ -66,6 +66,30 @@ export class NotificationManager {
     return NotificationManager.state.notifications.some(item => item.type === 'repositoryRootMissing')
   }
 
+  // 备份前确认本地是否有未同步修改；快照未就绪时等待首个快照，超时按无修改处理。
+  static hasUnsyncedChanges(timeoutMs: number = 2000): Promise<boolean> {
+    if (NotificationManager.snapshotReady) return Promise.resolve(NotificationManager.syncRequired())
+    return new Promise<boolean>((resolve: (value: boolean) => void): void => {
+      let settled = false
+      let stop: (() => void) | undefined = undefined
+      const finish = (value: boolean): void => {
+        if (settled) return
+        settled = true
+        if (stop) stop()
+        resolve(value)
+      }
+      stop = NotificationManager.subscribe((state: CoreNotificationsState): void => {
+        finish(state.notifications.some((item: CoreNotification): boolean => item.type === 'syncRequired'))
+      })
+      if (settled && stop) stop()
+      setTimeout((): void => { finish(false) }, timeoutMs)
+    })
+  }
+
+  private static syncRequired(): boolean {
+    return NotificationManager.state.notifications.some((item: CoreNotification): boolean => item.type === 'syncRequired')
+  }
+
   static stop(): void {
     AppConfigService.stopWatchingChanges(NotificationManager.configChanged)
     NotificationManager.context = undefined

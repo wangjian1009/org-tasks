@@ -8,7 +8,7 @@
 | Operation | What it does |
 |-
 | Remove a repository | Removes its configuration, credentials, and notebook shortcuts. Local and remote files are kept. |
-| Settings → More → Reset | Restores default settings and clears the repository configuration. You can add repositories again using the files still on disk. |
+| Settings → Reset | Restores default settings and clears the repository configuration. You can add repositories again using the files still on disk. |
 | Repository settings → Reset | Clears the selected repository's local contents and sync state. A WebDAV repository then syncs again. |
 
 Before proceeding, [[file:help-move-device.org::#backup][back up your settings and Org files]].

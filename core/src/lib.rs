@@ -30,6 +30,7 @@ impl Display for CoreError {
 impl std::error::Error for CoreError {}
 
 mod file_state;
+mod backup;
 mod repository_errors;
 mod filter;
 mod merge;
@@ -46,6 +47,7 @@ pub mod workspace;
 mod workspace_tasks;
 pub use workspace::{OrgWorkspace, OrgWorkspaceValidationError, RepositoryRootStatus};
 
+pub use backup::{BackupPackResult, backup_unpack};
 pub use filter::{AddressLink, AppLink, FilterDate, FilterStateType, FilterTask};
 pub use merge::merge;
 pub use model::*;

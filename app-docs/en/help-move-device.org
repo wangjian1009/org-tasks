@@ -9,26 +9,37 @@
 :PROPERTIES:
 :CUSTOM_ID: backup
 :END:
-1. *Export your settings*
+1. Open Settings → Backup.
 
-   Open Settings → More → Backup. Choose File and save the configuration backup somewhere you can open from the new phone.
-2. *Save a copy of your Org files*
+2. If you have local changes that have not been synced yet, a confirmation appears. Confirm to continue.
 
-   Copy the Org files from each local repository. If you use WebDAV, check that the most recent sync succeeded.
+3. Choose File to save the backup, or choose Share to send it to the new phone.
+
+   The backup is a single ~.zip~ archive that holds your app settings and the Org files of every repository.
 
 #+begin_quote
-*What a configuration backup contains*
+*What the backup contains*
 
-It saves settings such as repositories and your Inbox shortcut. The tasks themselves are in your Org files.
+- App settings such as repositories, Inbox, Someday, Memo, and TODO states
+- The Org files of all your repositories, exactly as they are
+
+WebDAV passwords are not included. Enter them again on the new phone.
 #+end_quote
 
 * Restore on the new phone
 :PROPERTIES:
 :CUSTOM_ID: restore
 :END:
-1. From the screen that says there is no repository yet, choose “Import Backup Configuration” and select the backup. You can also open it with Org Tasks from the system file manager.
-2. Review the preview, then tap “Apply Configuration.” If a local folder is unavailable on your new phone, copy your Org files into a folder the app can access and add or update the repository.
-3. For each WebDAV repository, enter the password again and enable sync on the new phone. Check the remote files before the [[file:help-first-sync.org][first sync]]. Grant calendar permission on this device if you use task reminders.
+1. Open Settings → Import and select the backup. You can also open it with Org Tasks from the system file manager.
+
+2. If this phone already has settings and files, an overwrite confirmation appears. After you confirm, the settings and Org files in the backup are restored to their recorded locations.
+
+3. For each WebDAV repository, enter the password again on the new phone. Once the password is verified, sync starts automatically and pulls the latest files from the server.
+
+4. Grant calendar permission again on this device if you use task reminders.
 
 * Check your tasks and Inbox
+:PROPERTIES:
+:CUSTOM_ID: verify
+:END:
 Open a few files in Notebooks and check their tasks and statuses. Open Inbox and [[file:help-file-entries.org][choose its file again]] if needed. For WebDAV repositories, check the latest sync in History.

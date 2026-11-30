@@ -15,7 +15,7 @@ Capture tasks in Inbox, plan your work in Today and Planned, and read or edit yo
 
 * Data and privacy
 
-Tasks and notes are stored in Org files in your chosen repository. When you turn on WebDAV, the app connects directly to the server you configure. Keep separate backups of your settings and Org files. [[file:help-move-device.org::#backup][Back up your settings and tasks]]
+Tasks and notes are stored in Org files in your chosen repository. When you turn on WebDAV, the app connects directly to the server you configure. A single backup saves both your settings and your Org files. [[file:help-move-device.org::#backup][Back up your settings and tasks]]
 
 The app requests calendar access when you enable task reminders and microphone access when you start voice input. To enable notifications, go to Settings → App → Notifications and badges. You can also manage these permissions in system settings.
 

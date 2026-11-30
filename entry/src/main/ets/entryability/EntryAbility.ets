@@ -76,6 +76,11 @@ export default class EntryAbility extends UIAbility {
   protected destination(want: Want): PagePath | undefined { return entryNavigation(want) }
 
   private readDestination(want: Want): boolean {
+    // 备份 URI 由设置页在主窗口内消费；Router 参数不传递给初始加载页面。
+    const backupImportUri = want.parameters?.backupImportUri
+    if (typeof backupImportUri === 'string' && backupImportUri.startsWith('file://')) {
+      AppStorage.setOrCreate('backupImportUri', backupImportUri)
+    }
     const path = this.destination(want)
     if (!path) return false
     this.hasDestination = true

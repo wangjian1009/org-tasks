@@ -373,6 +373,7 @@ export type NotificationUpdateMonitor = (event: NotificationUpdate) => void;
 export type RemoteChangeState = 'unchanged' | 'changed' | 'unknown';
 export interface RepoRemoteChange { repoId: string; state: RemoteChangeState | null; error: CoreError | null; }
 export interface RepoSyncResult { repoId: string; record: SyncRecord | null; error: CoreError | null; }
+export interface BackupPackResult { fileCount: number; totalBytes: number; }
 export class Workspace {
   setSyncPolicy(repoId: string, policy: WebDavSyncPolicy, excludedDirectories: string[], monitor?: WebDavSyncMonitor): Promise<void>;
   removeSyncPolicy(repoId: string): Promise<void>;
@@ -388,6 +389,8 @@ export class Workspace {
   repos(): Promise<Repo[]>;
   addRepo(rootDirectory: string): Promise<Repo>;
   configureRepositoryRoots(roots: string[]): Promise<RepositoryRootStatus[]>;
+  // 打包全部仓库的 Org 文件与配置 YAML 为 zip；仓库清单由 Core 扫描，宿主只提供配置与输出路径。
+  backupPack(configYaml: string, outputPath: string): Promise<BackupPackResult>;
   removeRepo(rootDirectory: string): Promise<void>;
   validateRepository(rootDirectory: string): Promise<void>;
   query(queries: CoreQuery[], repositoryBindings?: QueryRepositoryBinding[]): Promise<CoreQueryResult[]>;
@@ -534,3 +537,5 @@ export interface ConfigurationValidation {
 export function validateConfiguration(request: ConfigurationValidation): Promise<CoreSettings>;
 export function encodeConfigurationYaml(document: object): Promise<string>;
 export function decodeConfigurationYaml(source: string): Promise<object>;
+// 解包备份 zip：Org 文件由 Core 写回记录的仓库目录，返回包内配置 YAML。
+export function unpackBackup(zipPath: string): Promise<string>;

@@ -12,7 +12,7 @@ use tokio::io::AsyncWriteExt;
 use super::{OrgFile, OrgRepo, OrgRepoId, OrgRepoSyncRecord};
 use crate::{CoreError, TimestampMs};
 
-struct OrgRepoSourceFile {
+pub(crate) struct OrgRepoSourceFile {
     pub path: String,
     pub source_bytes: Vec<u8>,
     pub modified_at: Option<TimestampMs>,
@@ -996,7 +996,7 @@ fn repo_id_write_error(error: std::io::Error) -> CoreError {
     CoreError::Store(format!("无法写入 .sync/id: {error}"))
 }
 
-async fn scan_org_files(
+pub(crate) async fn scan_org_files(
     root: &Path,
     ignore_files: &[String],
     included_files: Option<&std::collections::BTreeSet<String>>,

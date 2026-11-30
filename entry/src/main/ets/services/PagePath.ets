@@ -21,7 +21,6 @@ export interface PageParameters {
   readonly memoId?: string
   readonly create?: boolean
   readonly repositoryCreation?: RepositoryCreationMode
-  readonly configImportUri?: string
 }
 
 export interface PageRoute {

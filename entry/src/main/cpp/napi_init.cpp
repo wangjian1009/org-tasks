@@ -51,6 +51,8 @@ extern "C" char* org_tasks_harmony_repo_history_detail(uint64_t workspace_handle
 extern "C" char* org_tasks_harmony_repo_full_path(uint64_t handle, const char* root);
 extern "C" char* org_tasks_harmony_repo_id(uint64_t workspace_handle, const char* root_directory);
 extern "C" char* org_tasks_harmony_workspace_query(uint64_t handle, const char* query_json);
+extern "C" char* org_tasks_harmony_workspace_backup_pack(uint64_t handle, const char* config_yaml, const char* output_path);
+extern "C" char* org_tasks_harmony_backup_unpack(const char* zip_path);
 #ifdef ORG_TASKS_LOKI_PRIVATE
 extern "C" char* org_tasks_harmony_workspace_start_http_server(uint64_t handle, uint16_t port, uint64_t monitor);
 extern "C" void org_tasks_harmony_http_ui_respond(uint64_t id, const char* response);
@@ -176,6 +178,9 @@ struct WorkspaceStringWork {
     bool set_settings = false;
     bool default_sync_options = false;
     bool normalize_sync_options = false;
+    bool backup_pack = false;
+    bool backup_unpack = false;
+    std::string backup_output;
     napi_ref owner = nullptr;
     uint64_t handle = 0;
     std::string expression;
@@ -1034,6 +1039,11 @@ void ExecuteWorkspaceString(napi_env, void* data)
         work->subscription_id = org_tasks_harmony_workspace_watch_data_changes(work->handle, monitor);
         if (work->subscription_id != 0) work->response = std::to_string(work->subscription_id);
 
+    } else if (work->backup_pack) {
+        work->response = TakeRustString(org_tasks_harmony_workspace_backup_pack(
+            work->handle, work->expression.c_str(), work->backup_output.c_str()));
+    } else if (work->backup_unpack) {
+        work->response = TakeRustString(org_tasks_harmony_backup_unpack(work->expression.c_str()));
     } else if (work->validate_configuration) {
         work->response = TakeRustString(org_tasks_harmony_validate_configuration(work->expression.c_str()));
     } else if (work->configuration_yaml != ConfigurationYaml::None) {
@@ -1119,6 +1129,10 @@ void CompleteWorkspaceString(napi_env env, napi_status status, void* data)
         } else if (work->todo_defaults || work->set_settings || work->validate_repository) {
             napi_get_undefined(env, &result);
             napi_resolve_deferred(env, work->deferred, result);
+        } else if (work->backup_unpack) {
+            // 备份包内的配置 YAML 原样交回 ArkTS，不做 JSON 编码。
+            napi_create_string_utf8(env, work->response.c_str(), work->response.size(), &result);
+            napi_resolve_deferred(env, work->deferred, result);
         } else if (!ParseJson(env, work->response, &result)) {
             napi_value text;
             napi_create_string_utf8(env, "core workspace 响应格式无效", NAPI_AUTO_LENGTH, &text);
@@ -1161,7 +1175,7 @@ void CompleteWorkspaceString(napi_env env, napi_status status, void* data)
             napi_get_undefined(env, &result);
             napi_resolve_deferred(env, work->deferred, result);
         } else if (work->merge_operations || work->structure_operations || work->configure_repository_roots ||
-                   work->configuration_yaml != ConfigurationYaml::None) {
+                   work->backup_pack || work->configuration_yaml != ConfigurationYaml::None) {
             napi_resolve_deferred(env, work->deferred, result);
         } else if (!work->preview_action.empty()) {
             napi_value projected = result;
@@ -1536,7 +1550,7 @@ napi_value QueueWorkspaceString(napi_env env, WorkspaceStringWork* work, const c
         return nullptr;
     }
     napi_value resource_name;
-    const bool requires_owner = !work->default_todo_settings && !work->default_task_states && !work->format_org_link && !work->render_article && !work->default_sync_options &&
+    const bool requires_owner = !work->backup_unpack && !work->default_todo_settings && !work->default_task_states && !work->format_org_link && !work->render_article && !work->default_sync_options &&
         !work->normalize_sync_options && !work->validate_configuration && work->configuration_yaml == ConfigurationYaml::None;
     if ((requires_owner && napi_create_reference(env, self, 1, &work->owner) != napi_ok) ||
         napi_create_string_utf8(env, name, NAPI_AUTO_LENGTH, &resource_name) != napi_ok ||
@@ -2014,6 +2028,34 @@ napi_value WorkspaceConfigureRepositoryRoots(napi_env env, napi_callback_info in
     work->configure_repository_roots = true;
     work->expression = std::move(roots);
     return QueueWorkspaceString(env, work, "OrgTasksConfigureRepositoryRoots", self);
+}
+
+napi_value WorkspaceBackupPack(napi_env env, napi_callback_info info)
+{
+    size_t argc = 2; napi_value args[2] = {nullptr, nullptr}, self; WorkspaceWrap* workspace = nullptr;
+    std::string config_yaml, output_path;
+    if (napi_get_cb_info(env, info, &argc, args, &self, nullptr) != napi_ok || argc != 2 ||
+        !ReadString(env, args[0], &config_yaml) || !ReadString(env, args[1], &output_path) ||
+        config_yaml.find('\0') != std::string::npos || output_path.find('\0') != std::string::npos ||
+        napi_unwrap(env, self, reinterpret_cast<void**>(&workspace)) != napi_ok || workspace == nullptr) {
+        napi_throw_error(env, nullptr, "备份打包参数无效"); return nullptr;
+    }
+    auto* work = new WorkspaceStringWork();
+    work->handle = workspace->handle; work->backup_pack = true;
+    work->expression = std::move(config_yaml); work->backup_output = std::move(output_path);
+    return QueueWorkspaceString(env, work, "OrgTasksBackupPack", self);
+}
+
+napi_value UnpackBackup(napi_env env, napi_callback_info info)
+{
+    size_t argc = 1; napi_value args[1] = {nullptr}, self; std::string zip_path;
+    if (napi_get_cb_info(env, info, &argc, args, &self, nullptr) != napi_ok || argc != 1 ||
+        !ReadString(env, args[0], &zip_path) || zip_path.find('\0') != std::string::npos) {
+        napi_throw_error(env, nullptr, "备份解包参数无效"); return nullptr;
+    }
+    auto* work = new WorkspaceStringWork();
+    work->backup_unpack = true; work->expression = std::move(zip_path);
+    return QueueWorkspaceString(env, work, "OrgTasksBackupUnpack", self);
 }
 
 napi_value WorkspaceRefileTargets(napi_env env, napi_callback_info info)
@@ -2578,6 +2620,9 @@ static napi_value Init(napi_env env, napi_value exports)
     napi_create_function(env, "decodeConfigurationYaml", NAPI_AUTO_LENGTH,
         ConfigurationYamlRequest<ConfigurationYaml::Decode>, nullptr, &decode_configuration_yaml);
     napi_set_named_property(env, exports, "decodeConfigurationYaml", decode_configuration_yaml);
+    napi_value unpack_backup;
+    napi_create_function(env, "unpackBackup", NAPI_AUTO_LENGTH, UnpackBackup, nullptr, &unpack_backup);
+    napi_set_named_property(env, exports, "unpackBackup", unpack_backup);
     napi_property_descriptor workspace_descriptors[] = {
         {"setSyncPolicy", nullptr, WorkspaceSyncOperation, nullptr, nullptr, nullptr, napi_default, const_cast<char*>("set")},
         {"removeSyncPolicy", nullptr, WorkspaceSyncOperation, nullptr, nullptr, nullptr, napi_default, const_cast<char*>("remove")},
@@ -2594,6 +2639,7 @@ static napi_value Init(napi_env env, napi_value exports)
         {"removeRepo", nullptr, WorkspaceRemoveRepo, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"validateRepository", nullptr, WorkspaceValidateRepository, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"configureRepositoryRoots", nullptr, WorkspaceConfigureRepositoryRoots, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"backupPack", nullptr, WorkspaceBackupPack, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"refileTargets", nullptr, WorkspaceRefileTargets, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"executeTaskOperations", nullptr, WorkspaceExecuteTaskOperations, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"taskMergeOperations", nullptr, WorkspaceTaskMergeOperations, nullptr, nullptr, nullptr, napi_default, nullptr},

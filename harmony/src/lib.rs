@@ -276,6 +276,26 @@ pub extern "C" fn org_tasks_harmony_repo_load_files(
     })())
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn org_tasks_harmony_workspace_backup_pack(
+    handle: u64,
+    config_yaml: *const c_char,
+    output_path: *const c_char,
+) -> *mut c_char {
+    string_result((|| {
+        bridge::workspace_backup_pack(
+            handle,
+            read_c_string(config_yaml)?,
+            read_c_string(output_path)?,
+        )
+    })())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn org_tasks_harmony_backup_unpack(zip_path: *const c_char) -> *mut c_char {
+    string_result(read_c_string(zip_path).and_then(bridge::backup_unpack))
+}
+
 fn string_result(result: Result<String, CoreError>) -> *mut c_char {
     clear_last_error();
     match result.and_then(|value| {
