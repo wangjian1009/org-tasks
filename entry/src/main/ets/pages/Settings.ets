@@ -565,7 +565,7 @@ struct Settings {
     if (uri && PageNavigator.shared.path === source) await this.importBackup(uri)
   }
 
-  // 系统文件管理用我的待办打开备份时，主窗口直接进入同一导入流程。
+  // 系统文件管理用青涩待办打开备份时，主窗口直接进入同一导入流程。
   private startExternalImport(): void {
     if (this.backupImportStarted) return
     const uri = AppStorage.get<string>('backupImportUri')

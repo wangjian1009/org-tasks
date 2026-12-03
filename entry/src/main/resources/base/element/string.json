@@ -58,11 +58,11 @@
     },
     {
       "name": "EntryAbility_desc",
-      "value": "我的待办"
+      "value": "青涩待办"
     },
     {
       "name": "EntryAbility_label",
-      "value": "我的待办"
+      "value": "青涩待办"
     },
     {
       "name": "interface_language",
@@ -110,11 +110,11 @@
     },
     {
       "name": "calendar_event_description",
-      "value": "由我的待办创建的任务提醒"
+      "value": "由青涩待办创建的任务提醒"
     },
     {
       "name": "calendar_permission_reason",
-      "value": "用于在我的待办专用日历中创建、更新和删除任务提醒"
+      "value": "用于在青涩待办专用日历中创建、更新和删除任务提醒"
     },
     {
       "name": "capture_card_description",
@@ -122,7 +122,7 @@
     },
     {
       "name": "capture_description",
-      "value": "只需一个标题，保存到我的待办收件箱"
+      "value": "只需一个标题，保存到青涩待办收件箱"
     },
     {
       "name": "capture_label",
@@ -146,7 +146,7 @@
     },
     {
       "name": "config_import_description",
-      "value": "预览并导入我的待办配置"
+      "value": "预览并导入青涩待办配置"
     },
     {
       "name": "config_import_local_folder",
@@ -242,7 +242,7 @@
     },
     {
       "name": "module_desc",
-      "value": "我的待办任务管理与 WebDAV 同步"
+      "value": "青涩待办任务管理与 WebDAV 同步"
     },
     {
       "name": "move_destination_search",
@@ -398,7 +398,7 @@
     },
     {
       "name": "text_about_org_tasks",
-      "value": "关于我的待办"
+      "value": "关于青涩待办"
     },
     {
       "name": "text_add",
@@ -1110,7 +1110,7 @@
     },
     {
       "name": "text_could_not_open_org_tasks_capture_window",
-      "value": "无法打开我的待办捕捉窗口，请重试"
+      "value": "无法打开青涩待办捕捉窗口，请重试"
     },
     {
       "name": "text_could_not_open_please_confirm_that_the",
@@ -2650,7 +2650,7 @@
     },
     {
       "name": "text_no_org_tasks_recognized_yaml_configuration",
-      "value": "未识别到我的待办 YAML 配置"
+      "value": "未识别到青涩待办 YAML 配置"
     },
     {
       "name": "text_no_page_data_management_objects_provided",
@@ -2846,7 +2846,7 @@
     },
     {
       "name": "text_org_tasks_configuration_not_recognized",
-      "value": "未识别到我的待办配置"
+      "value": "未识别到青涩待办配置"
     },
     {
       "name": "text_organisation",
@@ -2974,7 +2974,7 @@
     },
     {
       "name": "text_please_confirm_the_title_and_save_it",
-      "value": "请确认标题并保存到我的待办"
+      "value": "请确认标题并保存到青涩待办"
     },
     {
       "name": "text_please_enter_a_filename",
@@ -4546,7 +4546,7 @@
     },
     {
       "name": "text_the_org_tasks_of_this_version_cannot",
-      "value": "此版本的我的待办无法读取该配置版本"
+      "value": "此版本的青涩待办无法读取该配置版本"
     },
     {
       "name": "text_the_original_file_has_changed_and_the",
@@ -5154,7 +5154,7 @@
     },
     {
       "name": "text_you_need_to_give_calendar_reading_and",
-      "value": "\n\n需要授予日历读写权限。首次使用请打开系统日历完成初始化，并允许系统日历发送通知；我的待办自身的通知开关不能替代它。声音和响铃时长由系统日历控制。"
+      "value": "\n\n需要授予日历读写权限。首次使用请打开系统日历完成初始化，并允许系统日历发送通知；青涩待办自身的通知开关不能替代它。声音和响铃时长由系统日历控制。"
     },
     {
       "name": "privacy_policy_title",
@@ -5170,7 +5170,7 @@
     },
     {
       "name": "text_backup_file_title",
-      "value": "我的待办备份-"
+      "value": "青涩待办备份-"
     },
     {
       "name": "text_backup_saved_with_count",

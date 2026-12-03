@@ -93,7 +93,7 @@ interface RepoConfig {
 
 ** 导入
 
-设置首页“更多 → 导入备份配置”与一级页无仓库提示中的同名入口共用系统文件选择器，按 ~.zip~ 后缀筛选并只选择一个文件。Harmony 将 ~application/zip~ 与 ~general.zip-archive~ 关联到备份导入窗口，该窗口只把文件 URI 转交主窗口的设置页后自行关闭，不再单独展示内容；用户也可在文件管理或华为备忘录附件的预览菜单中用我的待办打开。
+设置首页“更多 → 导入备份配置”与一级页无仓库提示中的同名入口共用系统文件选择器，按 ~.zip~ 后缀筛选并只选择一个文件。Harmony 将 ~application/zip~ 与 ~general.zip-archive~ 关联到备份导入窗口，该窗口只把文件 URI 转交主窗口的设置页后自行关闭，不再单独展示内容；用户也可在文件管理或华为备忘录附件的预览菜单中用青涩待办打开。
 
 系统选择器只授予 URI，宿主先把文件复制到应用缓存，Core 再按路径解包。当前设备已有用户仓库时先弹出覆盖确认，说明导入将覆盖当前配置和本地 Org 文件且无法撤销。确认后 ~backup_unpack~ 按仓库清单把 Org 文件写回记录的原始绝对路径，并把配置 YAML 原文交回宿主；宿主解析校验后写入 Preferences，流程结束时清理缓存副本。
 
@@ -106,7 +106,7 @@ interface RepoConfig {
 ** 备份包结构
 
 #+begin_example
-我的待办备份-YYYY-MM-DD_HH-mm-ss.zip
+青涩待办备份-YYYY-MM-DD_HH-mm-ss.zip
 ├── config.orgtasks
 ├── repositories.txt
 └── files/
@@ -346,7 +346,7 @@ UTF-8 JSON 以一次读取、一次解析恢复显示模型；缓存恢复的数
 
 设置 → 应用程序 → 任务提醒保存本机总开关与事件持续时长，独立使用 Preferences ~org_tasks_reminders~ 的 ~enabled~ 和 ~eventDurationMinutes~ 键。开关默认关闭，持续时长默认 5 分钟，范围为 1 至 1440 的整数；旧用户缺少时长键时按 5 分钟读取。修改由 ~ReminderManager.setEnabled()~ 统一处理，启用先申请权限，再即时串行保存，失败恢复原值；时长修改由 ~ReminderManager.setEventDurationMinutes()~ 处理，停止输入约 300 毫秒后合并保存，失焦和返回时刷新。页面不直接调用提醒 Preferences 或日历权限服务；两个字段在串行队列中读取最新值并合并补丁，失败恢复原确认值，不互相覆盖。移除响铃时长和事件间隔配置，不读写旧代理提醒日志或 eventId 映射。
 
-日历账号为 ~org-tasks.reminders~ ，新建日历的显示名称为“我的待办提醒”，已有日历按账号复用。事件身份和内容指纹写入系统事件的 ~identifier~ ，启动后从系统重建内存索引，后续按 DataSet 增删改维护。该状态不属于 ~AppConfig~ ，不进入 Core 控制目录或 WebDAV。日历读写授权单独由系统保存，在前台用户操作时申请；提醒通知的声音与时长由系统日历管理。详细规则见 [[file:任务提醒设计.org][任务提醒设计]]。
+日历账号为 ~org-tasks.reminders~ ，新建日历的显示名称为“青涩待办提醒”，已有日历按账号复用。事件身份和内容指纹写入系统事件的 ~identifier~ ，启动后从系统重建内存索引，后续按 DataSet 增删改维护。该状态不属于 ~AppConfig~ ，不进入 Core 控制目录或 WebDAV。日历读写授权单独由系统保存，在前台用户操作时申请；提醒通知的声音与时长由系统日历管理。详细规则见 [[file:任务提醒设计.org][任务提醒设计]]。
 
 提醒操作日志由 ~ReminderManager~ 在内存保留最近 500 条，记录系统提醒增删改及触发原因、成功或失败；停止管理器或重启应用后清空；提醒过期 30 分钟且事件已结束后的系统事件清理另记触发原因“过期清理”。日志不属于本机偏好，不新增 Preferences 键或页面缓存字段，不进入 Org、Core 控制目录或 WebDAV。入口位于任务提醒设置的日历授权下方。
 

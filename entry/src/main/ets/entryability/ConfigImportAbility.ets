@@ -3,7 +3,7 @@ import { window } from '@kit.ArkUI'
 import { fileUri } from '@kit.CoreFileKit'
 import { BACKUP_FILE_EXTENSION } from '../services/ConfigTransfer'
 
-// 系统文件管理用我的待办打开备份时，把 URI 交给主窗口执行同一导入流程。
+// 系统文件管理用青涩待办打开备份时，把 URI 交给主窗口执行同一导入流程。
 export default class ConfigImportAbility extends UIAbility {
   private importUri: string = ''
 
@@ -30,7 +30,7 @@ export default class ConfigImportAbility extends UIAbility {
         abilityName: 'EntryAbility',
         parameters: { backupImportUri: this.importUri }
       })
-    } catch (_) { console.error('打开我的待办主窗口失败') }
+    } catch (_) { console.error('打开青涩待办主窗口失败') }
     try { await this.context.terminateSelf() }
     catch (_) { console.error('关闭备份导入窗口失败') }
   }

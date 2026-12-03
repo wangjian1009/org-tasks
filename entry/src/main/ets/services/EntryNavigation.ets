@@ -26,7 +26,7 @@ export function entryNavigation(want: Want): PagePath | undefined {
   }
   // 分享地址保存后回到收件箱。
   if (parameters?.page === 'inbox') return new PagePath([{ url: 'pages/Inbox' }])
-  // 系统文件管理用我的待办打开备份时，主窗口进入设置页执行导入。
+  // 系统文件管理用青涩待办打开备份时，主窗口进入设置页执行导入。
   if (typeof parameters?.backupImportUri === 'string' && parameters.backupImportUri.startsWith('file://')) {
     return new PagePath([{ url: 'pages/Today' }, { url: 'pages/Settings' }])
   }

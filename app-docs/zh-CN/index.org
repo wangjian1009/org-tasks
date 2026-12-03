@@ -1,4 +1,4 @@
-#+TITLE: 我的待办帮助中心
+#+TITLE: 青涩待办帮助中心
 #+LANGUAGE: zh-CN
 
 * 主题
@@ -33,4 +33,4 @@
 
 * 关于
 
-- [[file:about.org][关于我的待办]]
+- [[file:about.org][关于青涩待办]]
