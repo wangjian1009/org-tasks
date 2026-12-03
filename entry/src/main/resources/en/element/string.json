@@ -377,6 +377,10 @@
       "value": "Collapse task"
     },
     {
+      "name": "task_copied",
+      "value": "Task copied"
+    },
+    {
       "name": "task_edit_tags",
       "value": "Edit tags"
     },
@@ -1087,6 +1091,10 @@
     {
       "name": "text_copy_link",
       "value": "Copy Link"
+    },
+    {
+      "name": "text_copy_task",
+      "value": "Copy Task"
     },
     {
       "name": "text_copy_title",
@@ -3907,6 +3915,10 @@
     {
       "name": "text_share_location",
       "value": "Share Location"
+    },
+    {
+      "name": "text_share_task",
+      "value": "Share Task"
     },
     {
       "name": "text_shared_from_amap",

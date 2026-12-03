@@ -23,7 +23,7 @@ import { RegionOrderSheet, RegionOrderSheetController } from '../components/edit
 import { PopupMenuItem } from '../components/controls/PopupMenu'
 import { RegionOrderService } from '../services/RegionOrderService'
 import { RegionOrder, OrderRegion, regionOrderCatalog, regionOrderFromDraft, orderTodaySections, todayVisibleRegionKeys } from '../ui/RegionOrderPresentation'
-import { TaskRightSwipeAction, taskPageActionPolicy } from '../ui/TaskActionPresentation'
+import { TaskRightSwipeAction, TaskLongPressAction, taskPageActionPolicy } from '../ui/TaskActionPresentation'
 import { overviewTitle, TaskView } from '../services/TaskViewQueries'
 import { CoreBridgeError, CoreTask, coreErrorMessage } from '../services/NativeCoreService'
 import { UiColor } from '../ui/Theme'
@@ -51,6 +51,8 @@ export struct TaskPageContent {
   @Prop view: TaskView = 'today'
   @Prop pageRoute: string = 'pages/Today'
   @Prop enableRuningFilter: boolean = false
+  // 长按浮动工具栏能力；默认空数组不启用，由页面独立配置。
+  @Prop longPressActions: TaskLongPressAction[] = []
   @State showNotifications: boolean = false
   private stopNotifications: (() => void) | undefined = undefined
   @State tasks: CoreTask[] = []
@@ -342,6 +344,7 @@ export struct TaskPageContent {
       selectedIndex: this.selection.selectedKeys.indexOf(this.taskDataSet().taskKey(task.id)),
       busy: this.selection.selecting || this.selection.blocked(), menuIdPrefix: `${this.view}_swipe`,
       singleOperations: taskPageActionPolicy(this.view).singleOperations, referenceTime: this.referenceTime,
+      longPressActions: this.longPressActions,
       rightSwipeAction: this.rightSwipeAction(), scrollHost: this.listScroller, scrollHostId: 'overview_task_list' })
   }
 
@@ -383,6 +386,7 @@ export struct TaskPageContent {
         } else if (this.view === 'today' || this.view === 'anytime' || this.view === 'waiting') {
           TodayTaskList({ sections: this.sections, timedItems: this.timedItems, referenceTime: this.referenceTime, singleOperations: taskPageActionPolicy(this.view).singleOperations,
             bulkOperations: taskPageActionPolicy(this.view).bulkOperations, selection: this.selection,
+            longPressActions: this.longPressActions,
             changed: (): void => { this.applyPageSnapshot() },
             regionKeys: this.view === 'today' ? this.todayRegionKeys : [],
             todayFlag: this.view !== 'today',
@@ -392,9 +396,11 @@ export struct TaskPageContent {
         } else if (this.view === 'planned') {
           PlannedTaskList({ dataSet: this.taskDataSet(), readOnly: !this.pageReady, singleOperations: taskPageActionPolicy(this.view).singleOperations,
             bulkOperations: taskPageActionPolicy(this.view).bulkOperations, selection: this.selection,
+            longPressActions: this.longPressActions,
             changed: (): void => { this.applyPageSnapshot() }, groups: this.planGroups, referenceTime: this.referenceTime })
         } else if (this.view === 'logbook') {
-          LogbookTaskList({ ready: this.pageReady, dataSet: this.taskDataSet(), groups: this.logbookTaskGroups, referenceTime: this.referenceTime })
+          LogbookTaskList({ ready: this.pageReady, dataSet: this.taskDataSet(), groups: this.logbookTaskGroups, referenceTime: this.referenceTime,
+            longPressActions: this.longPressActions })
         } else {
           List({ scroller: this.listScroller }) {
             if (this.showNotifications) {

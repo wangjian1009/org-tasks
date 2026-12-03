@@ -10,7 +10,7 @@ import { OrgFileCreateSheet } from './editors/OrgFileCreateSheet'
 import { DataSet } from '../services/DataSet'
 import { CoreTask, CoreTaskOperationGroup, CoreTaskPath, CoreTaskMovement, CoreTaskModificationOperation, CoreBridgeError, coreErrorMessage } from '../services/NativeCoreService'
 import { TaskSwipeOperations } from './TaskSwipeOperations'
-import { TaskActionItem, TaskOperation, TaskSingleOperation, TaskRightSwipeAction, taskSingleMenu, taskSwipeMenu, taskActionPolicy, taskSwipeMenuWidth } from '../ui/TaskActionPresentation'
+import { TaskActionItem, TaskOperation, TaskSingleOperation, TaskRightSwipeAction, TaskLongPressAction, taskSingleMenu, taskSwipeMenu, taskActionPolicy, taskSwipeMenuWidth } from '../ui/TaskActionPresentation'
 import { TaskStateCategory, taskStateToggleCategory, taskStateToggleWaitCategory } from '../ui/TaskStatePresentation'
 import { TaskEditorController } from '../ui/TaskEditorController'
 import { InternalLinkProcessor } from '../ui/InternalLinkProcessor'
@@ -51,6 +51,8 @@ export struct TaskSwipeItem {
   @Prop canOrderChildren: boolean = false
   structureActions: (canOrder: boolean) => PopupMenuItem[] = () => []
   @Prop hiddenTags: string[] = []
+  // 长按浮动工具栏能力；默认空数组不启用，由页面独立配置。
+  @Prop longPressActions: TaskLongPressAction[] = []
   @Prop instanceKey: string = ''
   @Prop selecting: boolean = false
   @Prop selectionBusy: boolean = false
@@ -328,7 +330,7 @@ export struct TaskSwipeItem {
   editorContent(controller: TaskEditorController) {
     TaskEditor({ dataSet: this.dataSet, taskId: this.taskId, controller,
       internalLinkProcessor: this.internalLinkProcessor,
-      contentHidden: this.contentHidden, hiddenTags: this.hiddenTags, instanceKey: this.instanceKey,
+      contentHidden: this.contentHidden, hiddenTags: this.hiddenTags, longPressActions: this.longPressActions, instanceKey: this.instanceKey,
       documentContent: this.includeStructureActions, addContentRequest: this.addContentRequest,
       structureActions: this.structureActions, canOrderChildren: this.canOrderChildren,
       includeStructureActions: this.includeStructureActions, shortActionLabels: this.shortActionLabels,

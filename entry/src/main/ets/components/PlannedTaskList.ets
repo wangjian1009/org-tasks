@@ -13,7 +13,7 @@ import { TaskSelectionToolbar } from './TaskSelectionToolbar'
 import { TaskSelectionController } from '../ui/TaskSelectionController'
 import { TaskEditorController } from '../ui/TaskEditorController'
 import { TaskEditor } from './editors/TaskEditor'
-import { TaskOperation, TaskSingleOperation, TaskBatchAction } from '../ui/TaskActionPresentation'
+import { TaskOperation, TaskSingleOperation, TaskBatchAction, TaskLongPressAction } from '../ui/TaskActionPresentation'
 
 @Component
 export struct PlannedTaskList {
@@ -30,6 +30,8 @@ export struct PlannedTaskList {
   @Prop readOnly: boolean = false
   @Prop singleOperations: TaskSingleOperation[] = []
   @Prop bulkOperations: TaskBatchAction[] = []
+  // 长按浮动工具栏能力；默认空数组不启用，由页面独立配置。
+  @Prop longPressActions: TaskLongPressAction[] = []
   @ObjectLink selection: TaskSelectionController
   changed: () => void = () => {}
   @Prop groups: PlannedGroup[] = []
@@ -99,6 +101,7 @@ export struct PlannedTaskList {
           dateDisplay: timed ? TaskDateDisplay.None : this.dateDisplay(groupKey, taskKey),
           timeDisplay: timed ? (this.scheduleItem(groupKey, taskKey)?.timeDisplay ?? TaskTimeDisplay.None) : TaskTimeDisplay.None,
           regionAreaPolicy: timed ? RegionAreaPolicy.None : this.regionPolicy(groupKey, taskKey),
+          longPressActions: this.longPressActions,
           referenceTime: this.referenceTime, scrollHost: this.listScroller, scrollHostId: 'planned_task_list' })
       }
     }

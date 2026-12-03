@@ -21,7 +21,7 @@ import { RegionAreaPolicy } from '../ui/TaskListPresentation'
 import { TaskSelectionRow } from '../components/TaskSelectionRow'
 import { TaskSelectionToolbar } from '../components/TaskSelectionToolbar'
 import { TaskSelectionController } from '../ui/TaskSelectionController'
-import { TaskPageActionPolicy, taskActionPolicy, taskPageActionPolicy, TaskOperation } from '../ui/TaskActionPresentation'
+import { TaskPageActionPolicy, taskActionPolicy, taskPageActionPolicy, TaskOperation, TaskLongPressAction } from '../ui/TaskActionPresentation'
 import { OrgContentView } from '../components/OrgContentView'
 import { RecentDay, RecentTaskGroup, recentDays, unplannedSpacer } from '../ui/InboxPresentation'
 import { CoreBridgeError, CoreTask, CoreTaskPath, coreErrorMessage } from '../services/NativeCoreService'
@@ -236,7 +236,9 @@ struct Inbox {
         selectedIndex: this.selection.selectedKeys.indexOf(this.taskDataSet().taskKey(record.id)), heading: record.heading,
         highlighted: this.selection.mergedPath === JSON.stringify(record.fullPath),
         begin: (): void => { this.selection.start(record.id) }, toggle: (): void => { this.selection.toggle(record.id) } }) {
-        TaskEditor({ controller, readOnly: !this.pageReady, dataSet: this.taskDataSet(), taskId: this.taskDataSet().taskKey(record.id), scrollHost: this.listScroller, scrollHostId: 'inbox_task_list' })
+        TaskEditor({ controller, readOnly: !this.pageReady, dataSet: this.taskDataSet(), taskId: this.taskDataSet().taskKey(record.id),
+          longPressActions: [TaskLongPressAction.Share, TaskLongPressAction.Copy],
+          scrollHost: this.listScroller, scrollHostId: 'inbox_task_list' })
         if (this.selection.mergedPath === JSON.stringify(record.fullPath) && !this.inlineActive) {
           OrgContentView({ fragment: record.bodyHtml, empty: false, embedded: true, embeddedPadding: 8 })
             .width('100%').padding({ left: 27 })
@@ -256,6 +258,7 @@ struct Inbox {
       ForEach(group.items, (task: CoreTask) => {
         TaskSwipeItem({ singleOperations: taskPageActionPolicy('recent').singleOperations, dataSet: this.taskDataSet('recent'), taskId: this.taskDataSet('recent').taskKey(task.id),
           rightSwipeAction: this.recentActionPolicy.rightSwipeAction, regionAreaPolicy: RegionAreaPolicy.None,
+          longPressActions: [TaskLongPressAction.Share, TaskLongPressAction.Copy],
           scrollHost: this.listScroller, scrollHostId: 'inbox_task_list',
           readOnly: !this.pageReady, busy: this.selection.selecting || this.selection.starting || this.selection.busy || this.actionBusy })
       }, (task: CoreTask) => taskRenderKey(task))

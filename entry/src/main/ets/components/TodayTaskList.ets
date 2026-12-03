@@ -17,7 +17,7 @@ import { CategoryRegion } from './CategoryRegion'
 import { ScheduleRegion } from './ScheduleRegion'
 import { taskRegion, TaskRegionData } from '../ui/TaskRegionPresentation'
 import { TaskSwipeItem } from './TaskSwipeItem'
-import { TaskOperation, TaskSingleOperation, TaskBatchAction } from '../ui/TaskActionPresentation'
+import { TaskOperation, TaskSingleOperation, TaskBatchAction, TaskLongPressAction } from '../ui/TaskActionPresentation'
 
 interface NotificationListAnchor { key: string; y: number }
 class NotificationLayoutFrame extends FrameCallback {
@@ -38,6 +38,8 @@ export struct TodayTaskList {
   @Prop readOnly: boolean = false
   @Prop singleOperations: TaskSingleOperation[] = []
   @Prop bulkOperations: TaskBatchAction[] = []
+  // 长按浮动工具栏能力；默认空数组不启用，由页面独立配置。
+  @Prop longPressActions: TaskLongPressAction[] = []
   @ObjectLink selection: TaskSelectionController
   changed: () => void = () => {}
   @StorageLink('taskChecklistDragging') checklistDragging: boolean = false
@@ -152,6 +154,7 @@ export struct TodayTaskList {
       selectedIndex: this.selection.selectedKeys.indexOf(this.taskDataSet().taskKey(item.task.id)),
       busy: this.selection.selecting || this.selection.blocked(), menuIdPrefix: `${this.positionKey}_swipe`,
       singleOperations: this.singleOperations, rightSwipeAction: TaskOperation.Schedule, referenceTime: this.referenceTime, todayFlag: this.todayFlag,
+      longPressActions: this.longPressActions,
       scrollHost: this.listScroller, scrollHostId: 'today_task_list' })
   }
 
@@ -163,6 +166,7 @@ export struct TodayTaskList {
       selectedIndex: this.selection.selectedKeys.indexOf(this.taskDataSet().taskKey(item.task.id)),
       busy: this.selection.selecting || this.selection.blocked(), menuIdPrefix: `${this.positionKey}_swipe`,
       singleOperations: this.singleOperations, rightSwipeAction: TaskOperation.Schedule, timeDisplay: item.timeDisplay, regionAreaPolicy: RegionAreaPolicy.None,
+      longPressActions: this.longPressActions,
       referenceTime: this.referenceTime, todayFlag: this.todayFlag, scrollHost: this.listScroller, scrollHostId: 'today_task_list' })
   }
 

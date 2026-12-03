@@ -8,6 +8,7 @@ import { EmptyState } from '../components/controls/EmptyState'
 import { CoreBridgeError, CoreFileHeaderEntry, CoreFileHeaderValueChange, CoreOrgFile, CoreTask, CoreTaskPath, CoreTaskStructureEdit, CoreTitlePart, coreErrorMessage } from '../services/NativeCoreService'
 import { UiColor } from '../ui/Theme'
 import { OrgFileDocumentView, OrgFileDocumentNavigation } from '../components/OrgFileDocumentView'
+import { TaskLongPressAction } from '../ui/TaskActionPresentation'
 import { InternalLinkProcessor, CallbackInternalLinkProcessor } from '../ui/InternalLinkProcessor'
 import { OrgFileReadingSection, projectReadingSections, reconcileProjectSections } from '../ui/OrgFileReadingPresentation'
 import { TaskInlineSession } from '../services/TaskInlineService'
@@ -716,6 +717,7 @@ struct OrgFileDetail {
                 saveHeader: (changes: CoreFileHeaderValueChange[], version: string): Promise<void> => this.saveHeader(changes, version),
                 selectedTags: this.selectedTags, category: this.category, selectedCategory: this.selectedCategory,
                 toggleTag: (tag: string): void => { this.selectTag(tag) }, toggleCategory: (): void => { this.selectCategory() }, specialTags: this.specialTags,
+                longPressActions: [TaskLongPressAction.Share, TaskLongPressAction.Copy],
                 revision: `${this.documentSession}:${this.fileIdentity}:${this.renderRevision}`, navigation: this.navigation,
                 internalLinkProcessor: this.internalLinks,
                 structureOrderParents: this.structureOrderParents,

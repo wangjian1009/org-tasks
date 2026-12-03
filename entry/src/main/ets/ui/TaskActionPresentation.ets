@@ -181,3 +181,26 @@ export function taskBatchActionEnabled(item: TaskActionItem, count: number, busy
 export function taskSwipeMenuWidth(items: TaskActionItem[]): number {
   return items.length === 0 ? 0 : Math.min(items.length * 48 + 16, 304)
 }
+
+// 长按浮动工具栏能力；页面按需独立配置，动作统一由 TaskEditor 实现。
+export enum TaskLongPressAction {
+  Share = 'share',
+  Copy = 'copy'
+}
+
+export function taskLongPressMenu(actions: TaskLongPressAction[], activate: (action: TaskLongPressAction) => void): TaskActionItem[] {
+  const items: TaskActionItem[] = []
+  for (const operation of actions) {
+    switch (operation) {
+      case TaskLongPressAction.Share:
+        items.push({ id: operation, title: localizedText($r('app.string.text_share')), label: localizedText($r('app.string.text_share_task')),
+          icon: $r('app.media.ui_share'), action: () => activate(operation) })
+        break
+      case TaskLongPressAction.Copy:
+        items.push({ id: operation, title: localizedText($r('app.string.text_copy')), label: localizedText($r('app.string.text_copy_task')),
+          icon: $r('app.media.ui_link_copy'), action: () => activate(operation) })
+        break
+    }
+  }
+  return items
+}

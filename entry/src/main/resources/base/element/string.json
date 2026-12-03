@@ -377,6 +377,10 @@
       "value": "收起任务"
     },
     {
+      "name": "task_copied",
+      "value": "任务已拷贝"
+    },
+    {
       "name": "task_edit_tags",
       "value": "设置标签"
     },
@@ -1087,6 +1091,10 @@
     {
       "name": "text_copy_link",
       "value": "拷贝链接"
+    },
+    {
+      "name": "text_copy_task",
+      "value": "拷贝任务"
     },
     {
       "name": "text_copy_title",
@@ -3907,6 +3915,10 @@
     {
       "name": "text_share_location",
       "value": "分享地点"
+    },
+    {
+      "name": "text_share_task",
+      "value": "分享任务"
     },
     {
       "name": "text_shared_from_amap",

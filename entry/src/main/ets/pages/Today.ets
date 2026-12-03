@@ -1,4 +1,5 @@
 import { TaskPageContent } from '../components/TaskPageContent'
+import { TaskLongPressAction } from '../ui/TaskActionPresentation'
 import { PageNavigator } from '../services/PageNavigator'
 
 @Entry({ useSharedStorage: true })
@@ -8,7 +9,8 @@ struct Today {
 
   build() {
     Stack() {
-      TaskPageContent({ view: 'today', pageRoute: 'pages/Today', enableRuningFilter: true })
+      TaskPageContent({ view: 'today', pageRoute: 'pages/Today', enableRuningFilter: true,
+        longPressActions: [TaskLongPressAction.Share, TaskLongPressAction.Copy] })
     }
   }
 }

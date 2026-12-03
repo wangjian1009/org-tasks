@@ -1,5 +1,5 @@
 import { localizedText } from '../ui/LocalizedText'
-import { TaskOperation } from '../ui/TaskActionPresentation'
+import { TaskOperation, TaskLongPressAction } from '../ui/TaskActionPresentation'
 import { AppShell } from '../components/AppShell'
 import { NotificationEmptyState } from '../components/NotificationEmptyState'
 import { LogbookTaskList } from '../components/LogbookTaskList'
@@ -65,6 +65,7 @@ struct Trash {
         if (this.groups.length > 0 && this.dataManager) {
           LogbookTaskList({ trashMode: true, singleOperations: [TaskOperation.Restore, TaskOperation.Clear],
             bulkOperations: [TaskOperation.Restore, TaskOperation.Clear], ready: this.ready, dataSet: this.dataManager.tasks,
+            longPressActions: [TaskLongPressAction.Share, TaskLongPressAction.Copy],
             groups: this.groups, referenceTime: this.referenceTime })
         } else {
           NotificationEmptyState({ title: this.loading ? localizedText($r('app.string.text_reading_waste_paper')) : localizedText($r('app.string.text_waste_paper_is_empty')),

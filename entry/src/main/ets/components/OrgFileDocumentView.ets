@@ -17,6 +17,7 @@ import { samePagePath } from '../services/PageDataSnapshot'
 import { SwipeMenuCoordinator } from './controls/RightSwipe'
 import { PopupMenuItem } from './controls/PopupMenu'
 import { OrgFileDropPlacement, OrgFileEditRow, OrgFileEditView, projectDropPlacement, projectEditIdle } from '../ui/OrgFileStructurePresentation'
+import { TaskLongPressAction } from '../ui/TaskActionPresentation'
 
 export class OrgFileDocumentNavigation {
   captureReadingState: () => Promise<string> = async () => ''
@@ -85,6 +86,8 @@ export struct OrgFileDocumentView {
   toggleTag: (tag: string) => void = () => {}
   toggleCategory: () => void = () => {}
   @Prop specialTags: string[] = []
+  // 长按浮动工具栏能力；默认空数组不启用，由页面独立配置。
+  @Prop longPressActions: TaskLongPressAction[] = []
   @Prop @Watch('snapshotChanged') revision: string = ''
   @Prop readingState: string = ''
   @Prop @Watch('visibilityChanged') showing: boolean = true
@@ -572,7 +575,8 @@ export struct OrgFileDocumentView {
                 beginDrag: (event: GestureEvent): void => { this.beginOrderDrag(section.key, event) },
                 dragNode: (event: GestureEvent, dropped: boolean): void => { this.dragOrder(event, dropped) },
                 cancelDrag: (): void => { this.cancelOrderDrag() },
-                internalLinkProcessor: this.internalLinkProcessor, specialTags: this.specialTags, scrollHost: this.scroller }).width('100%')
+                internalLinkProcessor: this.internalLinkProcessor, specialTags: this.specialTags,
+                longPressActions: this.longPressActions, scrollHost: this.scroller }).width('100%')
             } else if (section.blocks.length > 0) {
               OrgFileSectionBody({ internalLinkProcessor: this.internalLinkProcessor, task: null, blocks: section.blocks, contentTree: section.contentTree,
                 contentBackground: UiColor.projectBlock }).width('100%')

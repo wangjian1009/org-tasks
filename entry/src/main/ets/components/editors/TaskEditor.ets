@@ -30,7 +30,7 @@ import { UiColor, UiSize } from '../../ui/Theme'
 import { taskDateIsToday, taskDateText, taskDeadlineColor, taskDeadlineText, taskDateForDisplay, TaskDateDisplay,
   TaskTimeDisplay, taskTimeForDisplay,
   taskDurationDays, taskIndicators, taskRowLayout, taskTagColor,
-  TaskRowLayout, taskTitleText, taskSourceText, RegionAreaPolicy, TaskRegionArea, taskRegionArea } from '../../ui/TaskListPresentation'
+  TaskRowLayout, taskTitleText, taskPlainText, taskSourceText, RegionAreaPolicy, TaskRegionArea, taskRegionArea } from '../../ui/TaskListPresentation'
 import { TitleText } from '../TitleText'
 import { LinkEditController } from '../LinkView'
 import { CoreTextLink, CoreLinkValue } from '../../services/NativeCoreService'
@@ -46,7 +46,12 @@ import { titleCounts, titleCountsWidth } from '../../ui/TitleCountPresentation'
 import { TaskInlineFocus } from '../../ui/TaskInlineFocus'
 import { TaskChecklistDrag, checklistSiblings, checklistMovePreview, checklistEdgeScroll, checklistBlockEnd } from '../../ui/TaskChecklistReorder'
 import { KeyboardAvoidMode } from '@ohos.arkui.UIContext'
-import { window } from '@kit.ArkUI'
+import { display, window } from '@kit.ArkUI'
+import { pasteboard } from '@kit.BasicServicesKit'
+import { systemShare } from '@kit.ShareKit'
+import { common } from '@kit.AbilityKit'
+import { TaskActionMenu } from '../TaskActionMenu'
+import { TaskActionItem, TaskLongPressAction, taskLongPressMenu, taskSwipeMenuWidth } from '../../ui/TaskActionPresentation'
 
 // 通用任务编辑器，可嵌入列表项或项目文档；宿主按需提供滚动容器和展示策略。
 // 数据读写与变化监控均使用传入的管理对象；只维护卡片、输入草稿和浮层状态。
@@ -80,6 +85,8 @@ export struct TaskEditor {
   @Prop canOrderChildren: boolean = false
   structureActions: (canOrder: boolean) => PopupMenuItem[] = () => []
   @Prop hiddenTags: string[] = []
+  // 长按浮动工具栏能力；默认空数组不启用，由页面独立配置。
+  @Prop longPressActions: TaskLongPressAction[] = []
   @Prop allowCompletion: boolean = false
   @Prop allowDeletion: boolean = false
   @State deleteConfirming: boolean = false
@@ -147,6 +154,11 @@ export struct TaskEditor {
   @State checkPreview: CoreTaskChecklistItem[] = []
   @State checkLayoutRevision: number = 0
   @State snapshotBlocked: boolean = false
+  @State longPressOpen: boolean = false
+  @State longPressX: number = 0
+  @State longPressTopSpace: number = 0
+  @State longPressWidth: number = 320
+  private longPressHostId: string = ''
   @Prop referenceTime: number = Date.now()
   private ownerKey: string = ''
   private appeared: boolean = false
@@ -217,6 +229,13 @@ export struct TaskEditor {
   deletionAvailable(): boolean {
     return this.appeared && (!this.readOnly || this.allowDeletion) && !this.completing && !this.working && !this.moveBusy && !this.moveOpen &&
       !this.snapshotBlocked && !this.removed && !this.typing && !this.checklistTouch && !this.draggingCheck && !this.deleteConfirming && !this.pendingAction
+  }
+
+  // 长按工具栏不检查 readOnly：日志簿、废纸篓等只读页仍可分享与拷贝。
+  longPressAvailable(): boolean {
+    return this.longPressActions.length > 0 && this.appeared && !this.titleOnly && !this.bodyOnly && !this.removed &&
+      !this.typing && !this.headingInput && !this.blockEditing && !this.linkEditing && !this.working && !this.completing &&
+      !this.draggingCheck && !this.checklistTouch && !this.deleteConfirming && !this.moveOpen && !this.priorityOpen && !this.snapshotBlocked
   }
 
   private actionError(error: Error): void {
@@ -564,6 +583,7 @@ export struct TaskEditor {
     TaskInlineSession.release(this.ownerKey)
   }
   aboutToAppear() {
+    this.longPressHostId = `task_lp_card_${this.getUniqueId()}`
     if (this.previewTask) { this.ownerKey = this.instanceKey; return }
     this.stopDataSet?.()
     this.recordSource = this.localDataSet().taskSource(this.taskId)
@@ -593,6 +613,7 @@ export struct TaskEditor {
     })
   }
   aboutToDisappear() {
+    this.longPressOpen = false
     if (this.previewTask) return
     this.stopReminder?.(); this.stopReminder = undefined
     ++this.reminderCheckRequest
@@ -684,8 +705,44 @@ export struct TaskEditor {
     }
   }
   private toggleFromCompact(): void {
-    if (this.titleOnly || this.compactTouchMoved) return
+    // 长按识别后松手仍可能补发 tap；工具栏打开期间不再展开卡片。
+    if (this.titleOnly || this.compactTouchMoved || this.longPressOpen) return
     this.toggle()
+  }
+  private openLongPressMenu(x: number): void {
+    if (!this.longPressAvailable()) return
+    LinkEditController.protectInteraction()
+    this.longPressX = Math.max(0, x)
+    this.longPressTopSpace = 0
+    try {
+      const context = this.getUIContext()
+      this.longPressWidth = context.px2vp(display.getDefaultDisplaySync().width) - 32
+      const host = context.getFrameNodeById(this.longPressHostId)
+      if (host) this.longPressTopSpace = Math.max(0, 96 - host.getPositionToWindow().y)
+    } catch (_) {}
+    this.longPressOpen = true
+  }
+  private runLongPressAction(action: TaskLongPressAction): void {
+    this.longPressOpen = false
+    if (action === TaskLongPressAction.Share) this.shareTask()
+    else if (action === TaskLongPressAction.Copy) this.copyTask()
+  }
+  private notify(message: string): void {
+    try { if (this.appeared) this.getUIContext().getPromptAction().showToast({ message }) } catch (_) {}
+  }
+  private async copyTask(): Promise<void> {
+    try {
+      await pasteboard.getSystemPasteboard().setData(pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, taskPlainText(this.value())))
+      this.notify(localizedText($r('app.string.task_copied')))
+    } catch (_) { this.notify(localizedText($r('app.string.text_copy_failed_try_again'))) }
+  }
+  private async shareTask(): Promise<void> {
+    try {
+      const task = this.value()
+      const data = new systemShare.SharedData({ utd: 'general.plain-text', title: taskTitleText(task), content: taskPlainText(task) })
+      await new systemShare.ShareController(data).show(this.getUIContext().getHostContext() as common.UIAbilityContext,
+        { selectionMode: systemShare.SelectionMode.SINGLE })
+    } catch (_) { this.notify(localizedText($r('app.string.text_failed_to_open_system_share'))) }
   }
   async finish(collapse: boolean): Promise<boolean> {
     if (this.readOnly) {
@@ -1582,6 +1639,11 @@ export struct TaskEditor {
         }
     }.width('100%').constraintSize({ minHeight: UiSize.taskRow })
       .onTouch((event: TouchEvent) => { this.compactTouch(event) })
+      .gesture(LongPressGesture({ repeat: false, duration: 500 })
+        .tag('task_long_press_menu')
+        .onAction((event: GestureEvent): void => { this.openLongPressMenu(event.fingerList[0]?.localX ?? 0) }))
+      .onGestureJudgeBegin((info: GestureInfo): GestureJudgeResult =>
+        info.tag === 'task_long_press_menu' && !this.longPressAvailable() ? GestureJudgeResult.REJECT : GestureJudgeResult.CONTINUE)
   }
 
   @Builder
@@ -1798,7 +1860,10 @@ export struct TaskEditor {
               editable: this.linksEditable(), revision: this.value().fileVersion, linkEditor: this.linkEditor, showCounts: true, lineHeight: UiSize.taskTitleLineHeight,
               changeLink: (link: CoreTextLink, value: CoreLinkValue | null): Promise<void> => this.changeLink('title', link, value),
               linkEditingChanged: (editing: boolean): void => { this.linkEditingChanged(editing) },
-              activate: (): void => { if (this.readOnly) this.toggle(); else this.editHeading() } }).width('100%')
+              activate: (): void => {
+                if (this.longPressOpen) return
+                if (this.readOnly) this.toggle(); else this.editHeading()
+              } }).width('100%')
               .onAreaChange((_old: Area, area: Area): void => { this.locateCancelTitle(area) })
           }
         }.layoutWeight(1).constraintSize({ minWidth: 0 }).padding({ top: (UiSize.taskRow - UiSize.taskTitleLineHeight) / 2,
@@ -1812,6 +1877,11 @@ export struct TaskEditor {
         backgroundBlurStyle: BlurStyle.NONE, mask: { color: Color.Transparent }, focusable: true,
         autoCancel: !this.working && !this.priorityBusy, onWillDismiss: !this.working && !this.priorityBusy,
         onStateChange: (event): void => { this.priorityOpen = event.isVisible } })
+      .gesture(LongPressGesture({ repeat: false, duration: 500 })
+        .tag('task_long_press_menu')
+        .onAction((event: GestureEvent): void => { this.openLongPressMenu(event.fingerList[0]?.localX ?? 0) }))
+      .onGestureJudgeBegin((info: GestureInfo): GestureJudgeResult =>
+        info.tag === 'task_long_press_menu' && !this.longPressAvailable() ? GestureJudgeResult.REJECT : GestureJudgeResult.CONTINUE)
   }
 
   @Builder
@@ -2004,6 +2074,22 @@ export struct TaskEditor {
   }
 
   @Builder
+  longPressMenu(items: TaskActionItem[]) {
+    TaskActionMenu({ items, idPrefix: 'task_long_press' })
+      .width(Math.min(this.longPressWidth, taskSwipeMenuWidth(items) - 16))
+  }
+
+  @Builder
+  longPressAnchor() {
+    Row().width(1).height(1).position({ x: this.longPressX, y: 0 })
+      .bindPopup(this.longPressOpen, { builder: this.longPressMenu(taskLongPressMenu(this.longPressActions,
+        (action: TaskLongPressAction): void => { this.runLongPressAction(action) })),
+        placement: Placement.Top, targetSpace: 6, enableArrow: false, popupColor: Color.Transparent,
+        backgroundBlurStyle: BlurStyle.NONE, mask: { color: Color.Transparent }, focusable: false, autoCancel: true,
+        onStateChange: (event): void => { this.longPressOpen = event.isVisible } })
+  }
+
+  @Builder
   attentionOverlay() {
     Row().width('100%').height('100%').borderRadius(12)
       .backgroundColor(UiColor.primary).opacity(this.attentionOpacity)
@@ -2051,14 +2137,21 @@ export struct TaskEditor {
         this.compactRow()
         if (this.message) { Text(this.message).fontSize(12).fontColor(UiColor.error).width('100%') }
       }
-    }.width('100%').visibility(this.removed ? Visibility.None : Visibility.Visible)
-      .backgroundColor(!this.bodyOnly && this.value().state?.category === TaskStateCategory.Doing ? UiColor.taskDoingTint : Color.Transparent).borderRadius(12)
+      this.longPressAnchor()
+    }.width('100%').id(this.longPressHostId).visibility(this.removed ? Visibility.None : Visibility.Visible)
+      .backgroundColor(this.longPressOpen ? UiColor.menu :
+        (!this.bodyOnly && this.value().state?.category === TaskStateCategory.Doing ? UiColor.taskDoingTint : Color.Transparent)).borderRadius(12)
+      .padding({ left: this.longPressOpen ? 10 : 0, right: this.longPressOpen ? 10 : 0,
+        top: this.longPressOpen ? 4 : 0, bottom: this.longPressOpen ? 4 : 0 })
+      .shadow({ radius: UiSize.contentLiftShadowRadius, offsetY: UiSize.contentLiftShadowOffset,
+        color: this.longPressOpen ? UiColor.contentLiftShadow : '#00000000' })
       .overlay(this.attentionOverlay())
       .onVisibleAreaChange([0], (visible: boolean): void => {
         this.attentionVisible = visible
         if (visible) this.attentionChanged()
       })
-      .alignItems(HorizontalAlign.Start).margin({ bottom: this.expanded ? 8 : 0 })
+      .alignItems(HorizontalAlign.Start)
+      .margin({ top: this.longPressOpen ? this.longPressTopSpace : 0, bottom: this.expanded ? 8 : 0 })
       .onAreaChange((oldArea: Area, area: Area) => {
         this.rowWidth = parseFloat(area.width.toString())
       })

@@ -130,6 +130,18 @@ export function taskTitleText(task: CoreTask): string {
   return task.headingParts.length > 0 ? task.headingParts.map((part: CoreTitlePart): string => part.text).join('') : task.heading
 }
 
+// 分享与拷贝共用：标题 + 正文区块源文（段落、列表、表格、清单），不含日志与属性抽屉。
+export function taskPlainText(task: CoreTask): string {
+  const parts: string[] = []
+  const title = taskTitleText(task).trim()
+  if (title) parts.push(title)
+  for (const block of task.editContent.blocks) {
+    const source = block.source.trim()
+    if (source) parts.push(source)
+  }
+  return parts.join('\n\n')
+}
+
 export function taskIndicators(task: CoreTask): string[] {
   const result: string[] = []
   if (task.hasList) result.push('list')

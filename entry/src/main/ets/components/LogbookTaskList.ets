@@ -12,7 +12,7 @@ import { TaskSelectionToolbar } from './TaskSelectionToolbar'
 import { TaskSelectionController } from '../ui/TaskSelectionController'
 import { TaskSwipeItem } from './TaskSwipeItem'
 import { TaskEditorController } from '../ui/TaskEditorController'
-import { TaskOperation, TaskSingleOperation, TaskBatchAction } from '../ui/TaskActionPresentation'
+import { TaskOperation, TaskSingleOperation, TaskBatchAction, TaskLongPressAction } from '../ui/TaskActionPresentation'
 import { CoreTask } from '../services/NativeCoreService'
 import { UiColor } from '../ui/Theme'
 
@@ -31,6 +31,8 @@ export struct LogbookTaskList {
   @Prop trashMode: boolean = false
   @Prop singleOperations: TaskSingleOperation[] = [TaskOperation.Delete]
   @Prop bulkOperations: TaskBatchAction[] = [TaskOperation.Delete]
+  // 长按浮动工具栏能力；默认空数组不启用，由页面独立配置。
+  @Prop longPressActions: TaskLongPressAction[] = []
   @Prop groups: LogbookGroup[] = []
   @Prop referenceTime: number = Date.now()
   @State selection: TaskSelectionController = new TaskSelectionController()
@@ -87,6 +89,7 @@ export struct LogbookTaskList {
           todayFlag: this.trashMode, dateDisplay: group.kind === 'day' ? TaskDateDisplay.None : this.trashMode ? TaskDateDisplay.Deleted : TaskDateDisplay.Closed,
           timeDisplay: this.trashMode && group.kind === 'day' ? TaskTimeDisplay.Deleted : TaskTimeDisplay.None,
           regionAreaPolicy: this.trashMode || group.kind === 'day' ? RegionAreaPolicy.None : RegionAreaPolicy.CategoryProject,
+          longPressActions: this.longPressActions,
           referenceTime: this.referenceTime, scrollHost: this.listScroller, scrollHostId: 'logbook_task_list' })
         if (this.trashMode) {
           Text([item.task.property('SOURCE_CATEGORY'), item.task.property('SOURCE_PROJECT_NAME')].filter((value: string | null): boolean => value !== null && value.length > 0).join(' · ') || localizedText($r('app.string.text_source_not_recorded')))

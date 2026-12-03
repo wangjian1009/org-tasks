@@ -4,7 +4,7 @@ import { DataSet, TaskDataSource } from '../services/DataSet'
 import { TaskInlineSession } from '../services/TaskInlineService'
 import { InternalLinkProcessor } from '../ui/InternalLinkProcessor'
 import { TaskDateDisplay, RegionAreaPolicy } from '../ui/TaskListPresentation'
-import { TaskActionItem, TaskOperation, taskPageActionPolicy } from '../ui/TaskActionPresentation'
+import { TaskActionItem, TaskOperation, TaskLongPressAction, taskPageActionPolicy } from '../ui/TaskActionPresentation'
 import { UiColor } from '../ui/Theme'
 import { TaskSwipeItem } from './TaskSwipeItem'
 import { OrgHeadingView } from './OrgHeadingView'
@@ -21,6 +21,8 @@ export struct OrgFileTaskSection {
   dataSet: DataSet | undefined = undefined
   taskId: string = ''
   @Prop specialTags: string[] = []
+  // 长按浮动工具栏能力；默认空数组不启用，由页面独立配置。
+  @Prop longPressActions: TaskLongPressAction[] = []
   @Prop hasChildren: boolean = false
   @Prop contextOnly: boolean = false
   @Prop attentionRequested: boolean = false
@@ -159,7 +161,8 @@ export struct OrgFileTaskSection {
             attentionRequested: this.attentionRequested, attentionStarted: this.attentionStarted,
             singleOperations: this.actionPolicy.singleOperations, rightSwipeAction: this.actionPolicy.rightSwipeAction,
             menuIdPrefix: 'project_swipe', dataSet: this.dataSet!, taskId: this.taskId, internalLinkProcessor: this.internalLinkProcessor,
-            contentHidden: this.hasChildren || this.contextOnly, hiddenTags: this.specialTags, instanceKey: `project:${this.taskId}`,
+            contentHidden: this.hasChildren || this.contextOnly, hiddenTags: this.specialTags,
+            longPressActions: this.longPressActions, instanceKey: `project:${this.taskId}`,
             canAddContent: this.canAddContent(), addContent: (): void => { this.addContent() },
             addContentRequest: !this.hasChildren ? this.addContentRequest : 0,
             structureActions: this.structureActions, canOrderChildren: this.canOrderChildren,
