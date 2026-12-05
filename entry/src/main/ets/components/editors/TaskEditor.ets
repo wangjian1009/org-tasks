@@ -1517,7 +1517,7 @@ export struct TaskEditor {
         if (this.regionArea().category) { Text('·').fontSize(12).fontColor(UiColor.secondary) }
         Text(this.regionArea().project || localizedText($r('app.string.text_untitled_project'))).fontSize(12).fontColor(UiColor.secondary).maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
-          .constraintSize({ minHeight: 48 }).onClick((): void => { this.openProject() })
+          .onClick((): void => { this.openProject() })
       }
     }.width('100%').accessibilityText(taskSourceText(this.value(), false, this.regionPolicy()))
   }
@@ -1535,36 +1535,49 @@ export struct TaskEditor {
   compactTitle() {
     Row({ space: 6 }) {
       Row({ space: 4 }) {
-        if (!this.titleOnly) { this.priorityBadge() }
+        if (!this.titleOnly && this.value().priority) {
+          Row() { this.priorityBadge() }.constraintSize({ minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Center)
+        }
         Column({ space: 2 }) {
-          TitleText({ internalLinkProcessor: this.internalLinkProcessor, text: this.value().heading, parts: this.value().headingParts,
-            editable: false, openLinks: this.previewTitleLinks || !this.titleOnly && !this.previewTask,
-            lineLimit: this.previewTitleLinks ? 0 : 1, lineHeight: UiSize.taskTitleLineHeight,
-            showCounts: false, cancelled: (this.value().state?.category === TaskStateCategory.Cancel),
-            activate: (): void => { this.toggleFromCompact() } })
-            .width('100%').constraintSize({ minWidth: 0 })
-            .onAreaChange((_old: Area, area: Area): void => { this.locateCancelTitle(area) })
+          // 标题独占 44vp 区并居中，来源标签沉到区外，保证与展开态头部同中线。
+          Column() {
+            TitleText({ internalLinkProcessor: this.internalLinkProcessor, text: this.value().heading, parts: this.value().headingParts,
+              editable: false, openLinks: this.previewTitleLinks || !this.titleOnly && !this.previewTask,
+              lineLimit: this.previewTitleLinks ? 0 : 1, lineHeight: UiSize.taskTitleLineHeight,
+              showCounts: false, cancelled: (this.value().state?.category === TaskStateCategory.Cancel),
+              activate: (): void => { this.toggleFromCompact() } })
+              .width('100%').constraintSize({ minWidth: 0 })
+              .onAreaChange((_old: Area, area: Area): void => { this.locateCancelTitle(area) })
+          }.width('100%').constraintSize({ minHeight: UiSize.taskRow }).justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Start)
           if (!this.titleOnly && taskSourceText(this.value(), false, this.regionPolicy())) {
             this.categoryProject()
           }
-        }.layoutWeight(1).constraintSize({ minHeight: UiSize.taskRow }).justifyContent(FlexAlign.Center)
-          .alignItems(HorizontalAlign.Start)
-      }.layoutWeight(1).constraintSize({ minWidth: 0 }).alignItems(VerticalAlign.Center)
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+      }.layoutWeight(1).constraintSize({ minWidth: 0 }).alignItems(VerticalAlign.Top)
       if (titleCounts(this.value().headingParts).length > 0) {
-        TitleCounts({ parts: this.value().headingParts, budget: this.countBudget() })
-          .width(titleCountsWidth(this.value().headingParts, this.countBudget())).flexShrink(0)
-          .onClick((): void => { this.toggleFromCompact() })
+        Row() {
+          TitleCounts({ parts: this.value().headingParts, budget: this.countBudget() })
+            .width(titleCountsWidth(this.value().headingParts, this.countBudget())).flexShrink(0)
+            .onClick((): void => { this.toggleFromCompact() })
+        }.constraintSize({ minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Center)
       }
       if (!this.titleOnly) {
-        if (this.displayTags().length > 0 && this.layout().tagWidth > 0) { this.compactTags() }
-        if (this.layout().indicatorWidth > 0) { this.compactIndicators() }
+        if (this.displayTags().length > 0 && this.layout().tagWidth > 0) {
+          Row() { this.compactTags() }.constraintSize({ minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Center)
+        }
+        if (this.layout().indicatorWidth > 0) {
+          Row() { this.compactIndicators() }.constraintSize({ minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Center)
+        }
         if (this.layout().durationWidth > 0) {
-          Text(localizedText($r('app.string.text_day'), String(this.duration()))).fontSize(11).fontColor(UiColor.secondary)
-            .width(this.layout().durationWidth).flexShrink(0).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-            .accessibilityText(localizedText($r('app.string.text_ongoing_days'), String(this.duration())))
+          Row() {
+            Text(localizedText($r('app.string.text_day'), String(this.duration()))).fontSize(11).fontColor(UiColor.secondary)
+              .width(this.layout().durationWidth).flexShrink(0).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              .accessibilityText(localizedText($r('app.string.text_ongoing_days'), String(this.duration())))
+          }.constraintSize({ minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Center)
         }
       }
-    }.layoutWeight(1).constraintSize({ minWidth: 0, minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Center)
+    }.layoutWeight(1).constraintSize({ minWidth: 0, minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Top)
       .accessibilityText(this.titleOnly ? taskTitleText(this.value()) : localizedText($r('app.string.text_tap_to_expand'), String(taskTitleText(this.value()))))
   }
 
@@ -1574,7 +1587,7 @@ export struct TaskEditor {
       Image(this.deadlineIcon()).width(16).height(16)
       Text(this.leadingTime() && this.timeDisplay === TaskTimeDisplay.Deadline ? localizedText($r('app.string.text_cut_off')) : taskDeadlineText(this.value(), new Date(this.referenceTime)))
         .fontSize(12).fontColor(this.deadlineColor()).maxLines(1)
-    }.alignItems(VerticalAlign.Center).flexShrink(0)
+    }.constraintSize({ minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Center).flexShrink(0)
       .onAreaChange((oldArea: Area, area: Area) => { this.deadlineWidth = parseFloat(area.width.toString()) })
   }
   @Builder
@@ -1592,20 +1605,30 @@ export struct TaskEditor {
   @Builder
   compactLeadingInfo() {
     if (this.showTodayFlag()) {
-      Image($r('app.media.nav_today')).width(20).height(20).flexShrink(0).accessibilityText($r('app.string.text_the_plan_is_today'))
+      Row() {
+        Image($r('app.media.nav_today')).width(20).height(20).flexShrink(0).accessibilityText($r('app.string.text_the_plan_is_today'))
+      }.constraintSize({ minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Center)
     }
     if (this.hasReminder()) {
-      Image($r('app.media.ui_reminder')).id('task_reminder_compact_icon').width(20).height(20).flexShrink(0)
-        .fillColor(UiColor.secondary).accessibilityText($r('app.string.reminder_set'))
+      Row() {
+        Image($r('app.media.ui_reminder')).id('task_reminder_compact_icon').width(20).height(20).flexShrink(0)
+          .fillColor(UiColor.secondary).accessibilityText($r('app.string.reminder_set'))
+      }.constraintSize({ minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Center)
     }
     if (taskDateForDisplay(this.value(), this.dateDisplay)) {
-      Text(this.leadingDate()).fontSize(11).fontColor(UiColor.text).backgroundColor('#5A5856').borderRadius(3)
-        .padding({ left: 5, right: 5, top: 2, bottom: 2 }).maxLines(1).flexShrink(0)
+      Row() {
+        Text(this.leadingDate()).fontSize(11).fontColor(UiColor.text).backgroundColor('#5A5856').borderRadius(3)
+          .padding({ left: 5, right: 5, top: 2, bottom: 2 }).maxLines(1).flexShrink(0)
+      }.constraintSize({ minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Center)
     }
     if (this.value().isHabit) {
-      Image($r('app.media.ui_task_habit')).width(20).height(20).flexShrink(0).accessibilityText($r('app.string.text_customary_missions'))
+      Row() {
+        Image($r('app.media.ui_task_habit')).width(20).height(20).flexShrink(0).accessibilityText($r('app.string.text_customary_missions'))
+      }.constraintSize({ minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Center)
     } else if (this.value().isRepeating) {
-      Image($r('app.media.ui_task_repeat')).width(20).height(20).flexShrink(0).accessibilityText($r('app.string.text_loop_tasks'))
+      Row() {
+        Image($r('app.media.ui_task_repeat')).width(20).height(20).flexShrink(0).accessibilityText($r('app.string.text_loop_tasks'))
+      }.constraintSize({ minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Center)
     }
   }
 
@@ -1621,14 +1644,18 @@ export struct TaskEditor {
     Row() {
         if (this.leadingTime()) {
           Row() { this.compactTime() }.padding({ left: 8, right: 6 })
+            .constraintSize({ minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Center)
         }
         if (this.value().state !== null) {
-          Row() { this.stateIndicator() }.constraintSize({ minHeight: UiSize.taskRow })
+          Row() { this.stateIndicator() }
+            .padding({ left: this.leadingTime() ? 0 : 8 }).constraintSize({ minHeight: UiSize.taskRow })
         }
         Row({ space: 6 }) {
-          if (this.value().state === null) { this.stateIndicator() }
+          if (this.value().state === null) {
+            Row() { this.stateIndicator() }.constraintSize({ minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Center)
+          }
           this.compactContent()
-        }.layoutWeight(1).constraintSize({ minWidth: 0, minHeight: UiSize.taskRow })
+        }.layoutWeight(1).constraintSize({ minWidth: 0, minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Top)
           .padding({ left: this.value().state === null ? (this.leadingTime() ? 0 : 8) : 6, right: 8 })
           .accessibilityText(localizedText($r('app.string.text_tap_to_expand'), String(taskTitleText(this.value()))))
           .onClick((): void => { if (!LinkEditController.interactionProtected()) this.toggleFromCompact() })
@@ -1637,7 +1664,7 @@ export struct TaskEditor {
             buttonWidth: 44, buttonHeight: 44, items: this.structureMenuItems(),
             disabled: this.working || this.snapshotBlocked })
         }
-    }.width('100%').constraintSize({ minHeight: UiSize.taskRow })
+    }.width('100%').constraintSize({ minHeight: UiSize.taskRow }).alignItems(VerticalAlign.Top)
       .onTouch((event: TouchEvent) => { this.compactTouch(event) })
       .gesture(LongPressGesture({ repeat: false, duration: 500 })
         .tag('task_long_press_menu')
